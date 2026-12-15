@@ -2,48 +2,90 @@
 
 DNA.inc's internal Claude Code plugin and marketplace. The repo is private under `joshuawilliams-dna` for now and moves to the `DNA-inc` GitHub org later; the install commands below change only in the repo name.
 
-## What v0 does
+## What it does
 
 Ask your agent about DNA company policy and it reads the answer from the Notion People HUB, through **your own** Notion sign-in, and cites the Notion pages:
 
 - "How many vacation days do I get?"
 - "What is the sick leave policy in Spain?"
 - "When was the last offsite, and where?"
-- "Where is the handbook?"
+- "I got a weird email asking me to log in. What do I do?"
 
 | Part | What it does |
 | --- | --- |
-| Skill `dna-company-knowledge` | Routes questions to the right People HUB page (leave per country, handbook, expenses, travel, security, offsites), answers from what the page says, cites Notion URLs, and says so when your Notion connection cannot reach a page instead of guessing |
-| SessionStart check | At session start, checks that a Notion connector is connected. Silent when it is; otherwise tells the agent to tell you how to connect Notion |
+| Skill `dna-company-knowledge` | Routes questions to the right People HUB page (leave per country and contract type, handbook, expenses, travel, time tracking, security, offsites), answers from what the page says, cites Notion URLs, and says so when your Notion connection cannot reach a page instead of guessing |
+| SessionStart check | At session start, checks that a Notion connector is connected. When it is, reminds the agent to use the skill for DNA questions; otherwise tells the agent to tell you how to connect Notion |
 
 There is no DNA backend, no sign-in code and no credentials in this repo. Two sign-ins gate everything: your DNA.inc Claude account delivers the plugin, and your own Notion account decides which pages you can read. The plugin cannot read anything you cannot already open in Notion.
 
-## Before you start
+## Install
 
-Connect Notion in Claude with your DNA account: claude.ai > Settings > Connectors > Notion. Claude Code signed in to the same claude.ai account picks the connector up. If you use Claude Code with an API key or a cloud provider instead, add a Notion MCP server yourself (see Notion's MCP documentation) and sign in through `/mcp`.
+For an engineer who has never seen this plugin. It takes about five minutes. You need Claude Code 2.1.275 or later (`claude --version`).
 
-## Install (path A: from this marketplace)
+### 1. Get access to the repo
 
-One command in Claude Code (2.1.275 or later):
+The repo is private, under `joshuawilliams-dna` for now and moving to `DNA-inc`. Ask Joshua Williams for access and accept the GitHub invitation you receive by email.
 
-```
-/plugin install dna --marketplace joshuawilliams-dna/dna-plugin
-```
-
-Or the two-step form, which also works on older versions. The marketplace is named `dna`, so the plugin is `dna@dna`:
-
-```
-/plugin marketplace add joshuawilliams-dna/dna-plugin
-/plugin install dna@dna
-```
-
-From a shell:
+Then let git read it from your machine. Either run `gh auth login` followed by `gh auth setup-git`, or use an SSH key that is added to your GitHub account. Check that it works:
 
 ```bash
-claude plugin marketplace add joshuawilliams-dna/dna-plugin && claude plugin install dna@dna
+git ls-remote https://github.com/joshuawilliams-dna/dna-plugin.git
 ```
 
-The repo is private, so Claude Code needs git read access to it: run `gh auth login`, then `gh auth setup-git`, or use an SSH key that can read the repo. Without that, clone it and add the checkout:
+You should see a list of refs. A "repository not found" error means the invitation is not accepted yet or git is not signed in to GitHub.
+
+### 2. Install the plugin
+
+One command, from any shell:
+
+```bash
+claude plugin install dna --marketplace joshuawilliams-dna/dna-plugin
+```
+
+It adds the marketplace and installs the plugin in one go. The same command works inside a Claude Code session as `/plugin install dna --marketplace joshuawilliams-dna/dna-plugin`.
+
+### 3. Turn on the Notion connector
+
+The plugin reads the People HUB through Notion in Claude, signed in as you.
+
+1. In a browser, open claude.ai > Settings > Connectors > Notion, click Connect, and sign in with your **DNA account**.
+2. Make sure Claude Code is signed in to the same claude.ai account (run `claude`, then `/login` if unsure).
+3. Start a new Claude Code session. In a shell, `claude mcp list` should now show a line like `claude.ai Notion: ... Connected`.
+
+If you use Claude Code with an API key or a cloud provider instead of a claude.ai account, add a Notion MCP server yourself (see Notion's MCP documentation) and sign in through `/mcp`.
+
+### 4. Ask a first question
+
+Start a new session (`claude`) and ask:
+
+```
+How do I submit an expense claim?
+```
+
+A working install reads the Notion page and answers with a **Sources** list that links to `app.notion.com` pages. If the answer has no Notion link, something is off:
+
+| What you see | What to do |
+| --- | --- |
+| The agent says Notion is not connected, or needs sign-in | Redo step 3, then start a new session |
+| An answer with no Notion link | Start a new session, ask again, and check the plugin is on: `claude plugin list` should show `dna@dna` as enabled |
+| The agent says it cannot read a page | Open the link it gives you in Notion. If you cannot open it either, ask the People team (people@dna.inc) for access |
+
+### 5. Update
+
+New versions are not pulled in automatically unless you turn on auto-update. To update by hand:
+
+```bash
+claude plugin marketplace update dna
+claude plugin update dna@dna
+```
+
+Then restart your Claude Code sessions to apply it. Or turn on auto-update for the `dna` marketplace in `/plugin`. `claude plugin list` shows the installed version.
+
+## Other install routes
+
+### Without git access to the repo
+
+If the one-command install cannot clone the private repo, clone it yourself (once you have access) and add the checkout:
 
 ```bash
 git clone https://github.com/joshuawilliams-dna/dna-plugin.git
@@ -51,28 +93,34 @@ claude plugin marketplace add "$(pwd)/dna-plugin"
 claude plugin install dna@dna
 ```
 
-Start a new session and ask a policy question.
+The two-step form of the install also works on older Claude Code versions. The marketplace is named `dna`, so the plugin is `dna@dna`:
 
-## Install (path B: DNA.inc Claude org library)
+```
+/plugin marketplace add joshuawilliams-dna/dna-plugin
+/plugin install dna@dna
+```
+
+### DNA.inc Claude org library
 
 An org Owner syncs this repo into the Claude org library: Organization settings > Plugins & skills > Marketplaces > Add plugins > Sync from GitHub, repo name, "Sync automatically". The Claude GitHub App must be installed on the repo. Engineers signed in to Claude with their DNA.inc account then get the plugin from the library with no git setup, on Claude Code 2.1.273 or later or the desktop Code tab. Start availability at "Available to install". Do not set "Required" until the hooks have been reviewed.
 
-Pilot engineers on path A should uninstall their copy once path B is live, so the plugin does not load twice:
+Pilot engineers who installed from the marketplace should uninstall their copy once the org library route is live, so the plugin does not load twice:
 
 ```
 /plugin uninstall dna@dna
 ```
 
-## Update
+## Releasing a new version
 
 Releases are driven by the `version` in `plugins/dna/.claude-plugin/plugin.json`. That is the only place the version lives; `marketplace.json` carries none. Bump it on every change that engineers should receive, because commits without a bump are not delivered.
 
-```
-/plugin marketplace update dna
-/plugin update dna@dna
+After a release merges, check that a clean machine gets it:
+
+```bash
+scripts/clean-install-check.sh
 ```
 
-or turn on auto-update for the marketplace in `/plugin`.
+It installs `dna` from the marketplace into a throwaway Claude config directory, prints the installed name and version, deletes the directory and exits non-zero on any failure. Your own Claude config is not touched.
 
 ## Layout
 
@@ -82,6 +130,7 @@ plugins/dna/.claude-plugin/plugin.json     plugin "dna" and its version
 plugins/dna/skills/dna-company-knowledge/  the People HUB skill (SKILL.md holds the page routing table)
 plugins/dna/hooks/hooks.json               SessionStart check
 plugins/dna/scripts/check-notion.sh        the check, called through ${CLAUDE_PLUGIN_ROOT}
+scripts/clean-install-check.sh             clean-machine install check (not part of the plugin)
 ```
 
 ## Working on the plugin
