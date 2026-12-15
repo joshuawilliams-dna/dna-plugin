@@ -1,6 +1,6 @@
 ---
 name: dna-company-knowledge
-description: Use when a DNA.inc engineer asks about company policy or People HUB content: how many vacation days they get, holidays, time off, sick, parental, special or care leave, pension, benefits and compensation, working hours, time tracking, expenses, travel, onboarding, the handbook, company values and structure, security guidelines, or offsites. Answers from the Notion People HUB through the engineer's own Notion connector and cites the Notion page URLs.
+description: "Use this skill for any question about how things work at DNA.inc, even when it sounds generic or never says 'DNA', before answering from general knowledge. It reads the Notion People HUB through the engineer's own Notion connector and cites page URLs. DNA tools: Hooray / HoorayHR (time off, sick leave, expense claims), Float and Timeneye (logging hours, internal time buckets, the Planning team), Remote.com (hired through Remote: where to request leave or file expenses), Perk (booking travel). Topics: vacation, holidays, sick, parental, special and care leave per country and contract type (employee, Remote.com hire, freelancer, contractor, ZZP'er); reimbursements, receipts and travel costs, visiting clients or colleagues; working hours, pension, benefits, accounts, onboarding, handbook, values, offsites; security situations: a phishing or suspicious email, message or login page, a lost laptop or phone, a hacked account, passwords and password managers, 2FA and MFA, reporting an incident."
 ---
 
 # DNA company knowledge (People HUB)
@@ -14,11 +14,14 @@ Answer questions about DNA.inc policy and culture from the Notion People HUB, th
 3. **When the connector lacks access, say so. Do not guess.** That covers: no Notion tools in this session, a sign-in prompt, "not found" or permission errors, and empty results. Say what you tried (the page and its URL), the likely reason, and the next step: connect Notion with the DNA account (claude.ai Settings > Connectors), or ask the People team at people@dna.inc. Never fill the gap with a plausible answer or with another country's rule.
 4. **Read-only.** Never create, edit or comment on Notion pages. Do not copy page text into files; quote only the few words that matter.
 5. **Share only what the question needs.** The HUB holds colleague directory pages (Team Overview). Do not list personal details about other people.
+6. **Never repeat access secrets.** Never repeat passwords, door or intercom codes, wifi keys or logins found on any page, in the answer or in quotes. Say the page holds access details, link it, and tell the engineer to open it.
+7. **Do not predict tool behaviour.** When a page is silent on what HoorayHR or Float will accept, show or sync, or on when balances open, say the page is silent and name who to ask (their manager or people@dna.inc). Do not guess the outcome.
 
 ## How to answer
 
-1. Pick the page from the routing table below and fetch it by URL with the Notion connector. If the page is only an index, follow its links to the right sub-page. If nothing in the table fits, search Notion for the topic and read the best hit before answering.
-2. **Country.** Vacation, sick, parental, special and care leave, pension and employment contract differ per country. If the engineer named a country, use it. If not, answer for the Netherlands and Spain (Madrid) side by side, each with its link, then say Valencia and other countries have their own pages and ask which one applies. Never assume one country.
+1. Pick the page from the routing table below and fetch it by URL with the Notion connector. Call `notion-fetch` with the page URL only. Do not pass a `workspace` argument. If an error says "No connected workspace matches", retry once with the id in the error's `connected_workspaces`. If the page is only an index, follow its links to the right sub-page. If nothing in the table fits, search Notion for the topic and read the best hit before answering.
+2. **Country and contract type.** Vacation, sick, parental, special and care leave, pension and employment contract differ per country. If the engineer named a country, use it. If not, answer for the Netherlands and Spain (Madrid) side by side, each with its link, then say Valencia and other countries have their own pages and ask which one applies. Never assume one country.
+   - **Contract type.** For any vacation, time-off or expense question, answer NL and Madrid as above, then add a short line for employees hired through Remote.com and one for freelancers and contractors. Use the table rows "Vacation and contract-type policies, outside NL and Spain (Remote.com)", "Contractor / ZZP'er" and "Freelancers / Contractors (invoicing)". Fetch the Remote.com page whenever the question is about where to request time off or where to file an expense, and state what that page says. Do not assume the NL and Madrid steps apply to those hires.
 3. Lead with the direct answer in the engineer's language, then conditions and exceptions, then `Sources`.
 4. Finish with what you could not confirm, if anything.
 
@@ -48,7 +51,7 @@ All URLs are Notion pages in the DNA workspace. Country guideline pages live in 
 
 | Topic | URL |
 | --- | --- |
-| People HUB home (wiki database, start here when unsure) | https://www.notion.so/dnainc/157c981da5b180408718d47f8fb3a858 |
+| People HUB home (wiki database, start here when unsure) | https://app.notion.com/p/157c981da5b180408718d47f8fb3a858 |
 | HR policy index (People Guidelines) | https://app.notion.com/p/149c981da5b18093b892f8d4549c425a |
 | This Handbook | https://app.notion.com/p/157c981da5b181bbbef1d38a400e27d5 |
 | Accounts (tools and logins, onboarding) | https://app.notion.com/p/157c981da5b181768f05f52f687ea142 |

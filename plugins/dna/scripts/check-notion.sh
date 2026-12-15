@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # DNA plugin: SessionStart check that a Notion connector is present.
-# Silent when Notion is connected. Otherwise prints SessionStart JSON whose
+# When Notion is connected, emits one line of additionalContext telling the agent
+# to invoke the dna-company-knowledge skill for DNA questions (a second trigger
+# next to the skill description). Otherwise prints SessionStart JSON whose
 # additionalContext tells the agent to say so, and never to guess company policy.
 # Holds no credentials and makes no network call of its own; it only reads what
 # `claude mcp list` reports about the engineer's own connectors.
@@ -39,7 +41,7 @@ fi
 
 case "$status" in
   ok)
-    exit 0
+    emit "DNA plugin: for any question about DNA policy, internal tools, security, expenses or offsites, invoke skill dna:dna-company-knowledge before answering."
     ;;
   missing)
     emit "DNA plugin: no Notion connector is configured in this session, so the dna-company-knowledge skill cannot read the People HUB. If the engineer asks a company policy question (vacation, leave, offsites, handbook), tell them Notion is not connected and do not answer from memory or guess. ${CONNECT_HELP}"
