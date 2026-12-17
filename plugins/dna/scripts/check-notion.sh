@@ -16,10 +16,14 @@ emit() {
   printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$msg"
 }
 
-CONNECT_HELP="To connect it: claude.ai > Settings > Connectors > Notion, sign in with your DNA account, then restart the session."
-
 status=unknown
-if command -v claude >/dev/null 2>&1; then
+# Test seam for scripts/trigger-suite.sh: an eval sandbox has no Notion connector to
+# detect, so the suite sets EVAL_DNA_NOTION_STATUS to the state it wants to test.
+# Engineers never set it; any other value is ignored.
+case "${EVAL_DNA_NOTION_STATUS:-}" in
+  ok|missing|needs_auth|failed) status=$EVAL_DNA_NOTION_STATUS ;;
+esac
+if [ "$status" = unknown ] && command -v claude >/dev/null 2>&1; then
   out=$(claude mcp list 2>/dev/null) || out=""
   if [ -n "$out" ]; then
     # Server lines look like "<name>: <target> - <status>". Match a server whose
@@ -41,19 +45,19 @@ fi
 
 case "$status" in
   ok)
-    emit "DNA plugin: for any question about DNA policy, internal tools, security, expenses or offsites, invoke skill dna:dna-company-knowledge before answering."
+    emit "DNA plugin: the engineer works at DNA.inc. Before advising on their own work situation (manager, client, contract, hours, leave, pay, security), invoke skill dna:dna-company-knowledge. Not for code."
     ;;
   missing)
-    emit "DNA plugin: no Notion connector is configured in this session, so the dna-company-knowledge skill cannot read the People HUB. If the engineer asks a company policy question (vacation, leave, offsites, handbook), tell them Notion is not connected and do not answer from memory or guess. ${CONNECT_HELP}"
+    emit "DNA plugin: Notion is not connected, so DNA's rules can't be read. On work or policy questions say so, point to people@dna.inc or their manager, no advice from memory. Fix: Settings > Connectors."
     ;;
   needs_auth)
-    emit "DNA plugin: the Notion connector is configured but needs sign-in, so the dna-company-knowledge skill cannot read the People HUB yet. If the engineer asks a company policy question, tell them Notion needs sign-in and do not answer from memory or guess. Sign in with the DNA account via /mcp or claude.ai > Settings > Connectors > Notion."
+    emit "DNA plugin: Notion needs sign-in, so DNA's rules can't be read. On work or policy questions say so, point to people@dna.inc or their manager, no advice from memory. Sign in via /mcp."
     ;;
   failed)
-    emit "DNA plugin: the Notion connector is configured but is not connected right now. If the engineer asks a company policy question, tell them the Notion connection is down and do not answer from memory or guess. Try /mcp to reconnect, then restart the session."
+    emit "DNA plugin: the Notion connection is down, so DNA's rules can't be read. On work or policy questions say so, point to people@dna.inc or their manager, no advice from memory. Try /mcp, restart."
     ;;
   *)
-    emit "DNA plugin: could not check the Notion connector from here. Before answering a company policy question with the dna-company-knowledge skill, confirm that Notion search and fetch tools are available in this session. If they are not, tell the engineer Notion is not connected and do not answer from memory or guess. ${CONNECT_HELP}"
+    emit "DNA plugin: Notion could not be checked. If search and fetch tools are missing, say it is not connected. On work or policy questions point to people@dna.inc or their manager, no advice from memory."
     ;;
 esac
 exit 0
