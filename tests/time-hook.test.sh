@@ -11,7 +11,8 @@
 set -u
 ROOT=$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)
 HOOK=$ROOT/plugins/dna/scripts/time-hook.sh
-SHIPPED=$ROOT/plugins/dna/messages/time-hook.conf
+SHIPPED_REAL=$ROOT/plugins/dna/messages/time-hook.conf
+SHIPPED=$SHIPPED_REAL   # replaced below by a repeat=stretch copy, so the stretch tests keep testing stretches
 FIX=$ROOT/tests/fixtures/time-hook
 SHELL_UNDER_TEST=${HOOK_TEST_SHELL:-/bin/bash}
 MAX_MS=${HOOK_MAX_MS:-50}
@@ -19,6 +20,8 @@ RUNS=${HOOK_TIMING_RUNS:-20}
 
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORK"' EXIT
+sed 's/^repeat=prompt$/repeat=stretch/' "$SHIPPED_REAL" >"$WORK/shipped-stretch.conf"
+SHIPPED=$WORK/shipped-stretch.conf
 PASS=0
 FAIL=0
 
@@ -282,6 +285,18 @@ while read -r day work; do
   if [ "$work" = 1 ] && [ -z "$OUT" ]; then :; elif [ "$work" = 0 ] && [ -n "$OUT" ]; then :; else wrong="$wrong $day"; fi
 done <"$WORK/weekdays.txt"
 if [ -z "$wrong" ]; then ok; else bad "weekday arithmetic disagrees with python on:$wrong"; fi
+
+# ---------------------------------------------------------------- repeat=prompt (the shipped setting for the demo)
+expect "shipped message file sets repeat=prompt for the demo" grep -q '^repeat=prompt$' "$SHIPPED_REAL"
+new_home profile-nl-employee.conf
+MSGFILE=$SHIPPED_REAL
+message "repeat=prompt: after hours, first prompt shows the note" 2026-12-16T22:00
+message "repeat=prompt: the next prompt shows it again" 2026-12-16T22:05
+message "repeat=prompt: and the one after" 2026-12-16T22:06
+message "repeat=prompt: on a weekend too" 2026-12-19T10:00
+silent "repeat=prompt: in working hours it is still silent" 2026-12-16T12:00
+expect "repeat=prompt keeps no state, so an unwritable state folder cannot silence it" test ! -e "$H/time-hook.state"
+MSGFILE=
 
 # ---------------------------------------------------------------- timing: whole process, 50 ms
 avg_ms() { # avg_ms <prep command or :> <env assignments...>; runs RUNS times, prints average ms

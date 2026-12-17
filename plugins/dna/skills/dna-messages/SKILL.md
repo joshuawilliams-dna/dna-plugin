@@ -18,7 +18,7 @@ Managers and directors post notices in the Notion DNA Messages database. This sk
 
 ## Steps
 
-1. Read `${CLAUDE_PLUGIN_ROOT}/config/messages.json`. Take `view_url` and `database_url`. If both are empty, nothing is set up yet: stop and say nothing.
+1. Find the Notion view to read. If the hook's note names it ("The Notion view to read is ..."), use that and skip the file. Otherwise read `${CLAUDE_PLUGIN_ROOT}/config/messages.json` and take `view_url` and `database_url`. If both are empty, nothing is set up yet: stop and say nothing.
 2. Get the rows with the Notion connector:
    - If `view_url` is set, call `notion-query-data-sources` with `{"data": {"mode": "view", "view_url": "<view_url>", "page_size": 100}}`. If the answer has `has_more` true, repeat with `start_cursor` set to `next_cursor`, up to 3 pages in all.
    - Otherwise call `notion-fetch` with the `database_url`. In its answer pick the `view://` URL of the view named "Active", or the first view if there is no such name, and query that view as above. If the database has no view, record a failure (step 5) and stop.
@@ -29,8 +29,8 @@ Managers and directors post notices in the Notion DNA Messages database. This sk
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/msg-cache.sh" --data "${CLAUDE_PLUGIN_DATA}" put --consume <the file you wrote>`
 
    It moves the file away and deletes it, and prints one line.
-   - If the engineer asked about messages (for example "check DNA messages now"), also run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/msg-cache.sh" --data "${CLAUDE_PLUGIN_DATA}" list --full` and show each notice it prints in full, quoted and attributed to its sender, with the id to use for `/dna:ack`. If it says no notices are waiting, tell the engineer there are no new DNA messages.
-   - Otherwise say nothing about the refresh: the hook shows new notices on the engineer's next prompt.
+   - If the engineer asked about messages (for example "check DNA messages now"), run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/msg-cache.sh" --data "${CLAUDE_PLUGIN_DATA}" list --full` and show each notice it prints in full, quoted and attributed to its sender, with the id to use for `/dna:ack`. If it says no notices are waiting, tell the engineer there are no new DNA messages.
+   - Otherwise run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/msg-cache.sh" --data "${CLAUDE_PLUGIN_DATA}" list --new`. It prints only notices that arrived with this refresh and were not shown yet. Show each one at the start of your reply, quoted and attributed to its sender, with the id to use for `/dna:ack`. If it says there are no new notices, say nothing about the refresh.
 5. If the Notion tools are missing, ask to sign in, or return an error, record it and tell the engineer in one line:
    - Notion not connected or not signed in: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/msg-cache.sh" --data "${CLAUDE_PLUGIN_DATA}" failed notion_missing`, then say Notion is not connected, so DNA messages cannot be fetched, and how to connect it (claude.ai > Settings > Connectors > Notion, DNA account).
    - Anything else: the same command with `failed error`, then say the refresh failed and will be retried later.

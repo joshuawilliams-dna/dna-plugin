@@ -1,0 +1,21 @@
+{
+ "results": [
+  {
+   "Message ID": "1",
+   "Posted": "2026-12-17T04:02:54.500Z",
+   "Severity": "urgent",
+   "Replaces": "",
+   "date:Expires:start": "2026-12-17",
+   "date:Expires:is_datetime": 0,
+   "Acks": "[\"https://app.notion.com/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]",
+   "Message": "Plan the offsite travel by Friday.",
+   "Audience": "[\"All\"]",
+   "Posted by": "user://11111111-2222-3333-4444-555555555555",
+   "Needs ack": "__YES__",
+   "Status": "Published",
+   "Title": "Offsite travel",
+   "url": "https://app.notion.com/p/dddddddddddddddddddddddddddddddd"
+  }
+ ],
+ "has_more": false
+}

@@ -28,20 +28,20 @@ def for_agent($nonce):
 ($m[0] | if type == "array" then . else .messages // [] end) as $msgs
 | ($a[0] // {}) as $acks
 | ($s[0] // {}) as $st
-| ($cfg.max_shown // 3) as $maxn
-| (($cfg.repeat_hours // 4) * 3600) as $rep
-| (($cfg.urgent_repeat_hours // 1) * 3600) as $urep
+| ($cfg.max_shown // 5) as $maxn
+| (($cfg.repeat_minutes // (if $cfg.repeat_hours == null then null else $cfg.repeat_hours * 60 end) // 240) * 60) as $rep
+| ([$rep, (($cfg.urgent_repeat_minutes // (if $cfg.urgent_repeat_hours == null then null else $cfg.urgent_repeat_hours * 60 end) // 60) * 60)] | min) as $urep
 | ($cfg.reminder_every_prompts // 10) as $rp
 | (($cfg.reminder_every_minutes // 20) * 60) as $rm
 | (($cfg.refresh_minutes // 30) * 60) as $refresh
-| (($cfg.retry_minutes // 10) * 60) as $retry
+| ([(($cfg.retry_minutes // 10) * 60), $refresh] | min) as $retry
 | (($st.prompt_count // 0) + (if $event == "UserPromptSubmit" then 1 else 0 end)) as $pc
 | (($st.shown // {})) as $shown
 | (($msgs // []) | map(select(.expires > $now))) as $live
 | ($live
    | map(select(if .needs_ack then ($acks[.id] == null) else ($shown[.id] == null) end))
-   | sort_by(rank, .issued)
-   | map(. + {last: $shown[.id]})) as $pending
+   | map(. + {last: $shown[.id]})
+   | sort_by((if .last == null then 0 else 1 end), rank, (.last.at // 0), .issued)) as $pending
 | ($pending | map(select(
       $event != "UserPromptSubmit" or .last == null
       or (.needs_ack and ($now - .last.at) >= (if .severity == "urgent" then $urep else $rep end))
@@ -63,7 +63,7 @@ def for_agent($nonce):
 | ($configured and $st.last_ok == false and ($st.fail_notice_day // "") != $today) as $failnote
 | ([
     (if ($full | length) > 0 then ($full | map(for_user) | join("\n\n")) else empty end),
-    (if $more > 0 then "+\($more) more DNA notice(s) are waiting and will show next." else empty end),
+    (if $more > 0 then "+\($more) more DNA notice(s) are waiting and will show on the next turns." else empty end),
     (if $remind then
        "Reminder: \($waiting | length) DNA notice(s) still need your acknowledgement: "
        + ($waiting | map("\(.short) \(.title | .[0:60])") | join("; ")) + ". Run /dna:ack <id> or /dna:ack all."
@@ -90,7 +90,9 @@ def for_agent($nonce):
      else empty end),
     (if $failnote then "DNA messages could not be refreshed (" + ($st.fail_reason // "error") + "). Mention it once to the engineer in one short line; do not retry in a loop." else empty end),
     (if $due then
-       "Plugin housekeeping, due now: before you reply to this prompt, invoke the skill dna:dna-messages once with the Skill tool. It refreshes the engineer's DNA notices from the DNA Messages database in Notion (read-only, a few seconds). Do not mention it to the engineer unless it fails."
+       "Plugin housekeeping, due now: before you reply to this prompt, invoke the skill dna:dna-messages once with the Skill tool. It refreshes the engineer's DNA notices from the DNA Messages database in Notion (read-only, a few seconds)."
+       + (if ($cfg.view_url // "") != "" then " The Notion view to read is \($cfg.view_url)." else "" end)
+       + " If the refresh brings a notice that was not shown above, show it at the start of your reply. Otherwise do not mention the refresh unless it fails."
      else empty end)
   ] | join("\n\n")) as $agent_text
 | {
