@@ -4,6 +4,9 @@
 # to invoke the dna-company-knowledge skill for DNA questions (a second trigger
 # next to the skill description). Otherwise prints SessionStart JSON whose
 # additionalContext tells the agent to say so, and never to guess company policy.
+# When Notion is missing it offers the one-command add of Notion's hosted MCP server
+# instead of bundling that server in the plugin: a bundled server shows up beside the
+# claude.ai Notion connector (a second entry plus a sign-in warning every session).
 # Holds no credentials and makes no network call of its own; it only reads what
 # `claude mcp list` reports about the engineer's own connectors.
 
@@ -48,7 +51,7 @@ case "$status" in
     emit "DNA plugin: the engineer works at DNA.inc. Before advising on their own work situation (manager, client, contract, hours, leave, pay, security), invoke skill dna:dna-company-knowledge. Not for code."
     ;;
   missing)
-    emit "DNA plugin: Notion is not connected, so DNA's rules can't be read. On work or policy questions say so, point to people@dna.inc or their manager, no advice from memory. Fix: Settings > Connectors."
+    emit "DNA plugin: Notion is not connected. On a work or policy question, offer to add it: claude mcp add --transport http --scope user notion https://mcp.notion.com/mcp (run only on a yes), then sign in via /mcp. No advice from memory."
     ;;
   needs_auth)
     emit "DNA plugin: Notion needs sign-in, so DNA's rules can't be read. On work or policy questions say so, point to people@dna.inc or their manager, no advice from memory. Sign in via /mcp."

@@ -11,7 +11,7 @@ Answer questions about DNA.inc policy and culture from the Notion People HUB, th
 
 1. **Notion is the only source.** Never answer a policy question from memory, from the web, or from what a company "usually" does. If you did not read it in Notion this turn, you do not know it.
 2. **Cite a Notion URL for every claim.** End the answer with a `Sources` list: page title, Notion URL, last-edited date when the page shows one. Pages in the HUB are marked "unverified" in Notion, so call a page the written source, not a verified ruling, and mention the edit date when a rule may have changed.
-3. **When the connector lacks access, say so. Do not guess.** That covers: no Notion tools in this session, a sign-in prompt, "not found" or permission errors, and empty results. Say what you tried (the page and its URL), the likely reason, and the next step: connect Notion with the DNA account (claude.ai Settings > Connectors), or ask the People team at people@dna.inc. Never fill the gap with a plausible answer or with another country's rule.
+3. **When the connector lacks access, say so. Do not guess.** That covers: no Notion tools in this session, a sign-in prompt, "not found" or permission errors, and empty results. Say what you tried (the page and its URL), the likely reason, and the next step: connect Notion with the DNA account (see "No Notion connector" below), or ask the People team at people@dna.inc. Never fill the gap with a plausible answer or with another country's rule.
 4. **Read-only.** Never create, edit or comment on Notion pages. Do not copy page text into files; quote only the few words that matter.
 5. **Share only what the question needs.** The HUB holds colleague directory pages (Team Overview). Do not list personal details about other people.
 6. **Never repeat access secrets.** Never repeat passwords, door or intercom codes, wifi keys or logins found on any page, in the answer or in quotes. Say the page holds access details, link it, and tell the engineer to open it.
@@ -150,4 +150,10 @@ Two Notion pages, or Notion and Slack, can say different things (for example the
 
 ## No Notion connector
 
-If no Notion tools are available in this session, a SessionStart note from this plugin has already said so. Tell the engineer plainly that Notion is not connected and how to connect it (claude.ai Settings > Connectors > Notion, signing in with the DNA account; then restart the session). Do not answer from anything else.
+If no Notion tools are available in this session, a SessionStart note from this plugin has already said so. Tell the engineer plainly that Notion is not connected, then offer the one-step connect:
+
+1. Ask: "Add Notion to your Claude Code now?" Only after they say yes, run `claude mcp add --transport http --scope user notion https://mcp.notion.com/mcp` with your Bash tool. It adds Notion's own hosted server and changes nothing else.
+2. Tell them to type `/mcp`, choose `notion` and sign in with the DNA account in the browser. If the Notion tools do not show up afterwards, restart the session.
+3. Prefer claude.ai? Settings > Connectors > Notion, DNA account, then restart the session.
+
+Never offer the add when Notion tools are already in the session, or when a claude.ai Notion connector exists: that would give two Notion servers. If Notion is added but not signed in, only step 2 is needed. Until Notion works, do not answer from anything else.

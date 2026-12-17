@@ -15,7 +15,7 @@ Ask your agent about DNA company policy, or about your own work situation (a man
 | Part | What it does |
 | --- | --- |
 | Skill `dna-company-knowledge` | Checks DNA's rules by default before advising on your own work situation, and routes questions to the right People HUB page (leave per country and contract type, handbook, expenses, travel, time tracking, security, offsites). Answers from what the page says, cites Notion URLs, and says so when Notion has no page or your connection cannot reach it, instead of guessing. Never uses Notion SQL (the workspace allowance is shared and runs out) |
-| SessionStart check | At session start, checks that a Notion connector is connected. When it is, reminds the agent to check DNA before advising on your work situation; otherwise tells the agent to tell you how to connect Notion and to send you to people@dna.inc, not advise from memory |
+| SessionStart check | At session start, checks that a Notion connector is connected. When it is, reminds the agent to check DNA before advising on your work situation; otherwise tells the agent to say so, offer the one-command add of Notion's hosted server (it runs the command only if you say yes) and not advise from memory |
 | After-hours note (`UserPromptSubmit` hook) | On every prompt it checks the local time against your profile. In working hours it prints nothing. Late, early or at weekends it shows one short DNA note per after-hours stretch, with the hours rule and its Notion link; contractors get contractor wording. See [After-hours note and your profile](#after-hours-note-and-your-profile) |
 | Skill `dna-profile` | You run `/dna:dna-profile` once. It reads your own Team Overview row, asks you to confirm country, contract type and usual hours, and saves them on your machine only |
 | Manager messages: skill `dna-messages`, skill `ack`, hooks | Managers post notices in a Notion database. You see them in your agent at session start and again, throttled, until you run `/dna:ack`. See [Manager messages](#manager-messages) |
@@ -52,11 +52,21 @@ It adds the marketplace and installs the plugin in one go. The same command work
 
 The plugin reads the People HUB through Notion in Claude, signed in as you.
 
+**Shortcut, no Notion connected yet.** Start a session and ask any DNA question. The plugin sees that Notion is missing and the agent offers to add Notion's own hosted server to your Claude Code with one command, which it runs only if you say yes:
+
+```bash
+claude mcp add --transport http --scope user notion https://mcp.notion.com/mcp
+```
+
+Then type `/mcp`, choose `notion` and sign in with your **DNA account** in the browser. Restart the session if the Notion tools do not show up. Use one route, this or the claude.ai connector below, not both: the plugin does not bundle a Notion server itself, because next to the claude.ai connector a bundled server shows a second Notion entry and a "needs authentication" warning in every session.
+
+The claude.ai connector route:
+
 1. In a browser, open claude.ai > Settings > Connectors > Notion, click Connect, and sign in with your **DNA account**.
 2. Make sure Claude Code is signed in to the same claude.ai account (run `claude`, then `/login` if unsure).
 3. Start a new Claude Code session. In a shell, `claude mcp list` should now show a line like `claude.ai Notion: ... Connected`.
 
-If you use Claude Code with an API key or a cloud provider instead of a claude.ai account, add a Notion MCP server yourself (see Notion's MCP documentation) and sign in through `/mcp`.
+If you use Claude Code with an API key or a cloud provider instead of a claude.ai account, use the shortcut above: it needs no claude.ai account.
 
 ### 4. Ask a first question
 
@@ -70,7 +80,7 @@ A working install reads the Notion page and answers with a **Sources** list that
 
 | What you see | What to do |
 | --- | --- |
-| The agent says Notion is not connected, or needs sign-in | Redo step 3, then start a new session |
+| The agent says Notion is not connected, or needs sign-in | Say yes when it offers to add Notion, or redo step 3, then `/mcp` to sign in and start a new session |
 | An answer with no Notion link | Start a new session, ask again, and check the plugin is on: `claude plugin list` should show `dna@dna` as enabled |
 | The agent says it cannot read a page | Open the link it gives you in Notion. If you cannot open it either, ask the People team (people@dna.inc) for access |
 
