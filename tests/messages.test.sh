@@ -503,7 +503,16 @@ assert_eq "plugin version is 0.5.0 or later" "$(jq -r '.version | split(".") | m
 check "the ack skill cannot be started by the model" grep -q '^disable-model-invocation: true' "$REPO/plugins/dna/skills/ack/SKILL.md"
 check "the refresh skill can be started by the model" bash -c "! grep -q '^disable-model-invocation' '$REPO/plugins/dna/skills/dna-messages/SKILL.md'"
 check "the refresh skill never calls SQL" bash -c "! grep -qiE 'mode.{0,6}sql|\"sql\"' '$REPO/plugins/dna/skills/dna-messages/SKILL.md' || grep -qi 'never.*sql' '$REPO/plugins/dna/skills/dna-messages/SKILL.md'"
-check "no write tool for Notion in the skills" bash -c "! grep -rqE 'notion-(create|update|delete)' '$REPO/plugins/dna/skills/dna-messages' '$REPO/plugins/dna/skills/ack' || ! grep -rE 'allowed-tools:.*notion-(create|update|delete)' '$REPO/plugins/dna/skills'"
+tools_of() { sed -n 's/^allowed-tools: //p' "$1"; }
+ACKTOOLS=$(tools_of "$REPO/plugins/dna/skills/ack/SKILL.md")
+REFTOOLS=$(tools_of "$REPO/plugins/dna/skills/dna-messages/SKILL.md")
+assert_eq "ack skill pre-approves exactly one Notion tool" "$(printf '%s' "$ACKTOOLS" | tr ' ' '\n' | grep -c '^mcp__')" "1"
+assert_contains "...and it is the page-create tool" "$ACKTOOLS" "mcp__claude_ai_Notion__notion-create-pages"
+assert_eq "ack skill pre-approves nothing else but its own script" "$(printf '%s' "$ACKTOOLS" | sed 's/mcp__claude_ai_Notion__notion-create-pages//' | tr -s ' ' | sed 's/^ //; s/ $//')" 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/msg-cache.sh" *)'
+assert_eq "refresh skill pre-approves Notion reads only (fetch, view query)" "$(printf '%s' "$REFTOOLS" | tr ' ' '\n' | grep '^mcp__' | sort | tr '\n' ' ')" "mcp__claude_ai_Notion__notion-fetch mcp__claude_ai_Notion__notion-query-data-sources "
+check "no skill pre-approves a Notion wildcard, update, delete, comment or move" bash -c "! grep -hE '^allowed-tools:' '$REPO'/plugins/dna/skills/*/SKILL.md | grep -qE 'notion-(update|delete|move|duplicate|create-comment)|mcp__claude_ai_Notion(__\\*|[ \"]|\$)|mcp__\\*'"
+check "only the ack skill may create Notion pages" bash -c "! grep -lE '^allowed-tools:.*notion-create-pages' '$REPO'/plugins/dna/skills/*/SKILL.md | grep -v '/skills/ack/'"
+assert_contains "ack skill tells the agent not to ask for confirmation" "$(cat "$REPO/plugins/dna/skills/ack/SKILL.md")" "do not ask for confirmation"
 assert_eq "config holds only ids and timings" "$(jq -r 'keys | join(",")' "$REPO/plugins/dna/config/messages.json")" "acks_data_source,acks_database_url,database_url,max_expiry_days,max_shown,message_id_prefix,refresh_minutes,reminder_every_minutes,reminder_every_prompts,repeat_minutes,retry_minutes,senders,urgent_repeat_minutes,view_url"
 
 echo
