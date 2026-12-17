@@ -16,6 +16,8 @@ Ask your agent about DNA company policy, or about your own work situation (a man
 | --- | --- |
 | Skill `dna-company-knowledge` | Checks DNA's rules by default before advising on your own work situation, and routes questions to the right People HUB page (leave per country and contract type, handbook, expenses, travel, time tracking, security, offsites). Answers from what the page says, cites Notion URLs, and says so when Notion has no page or your connection cannot reach it, instead of guessing. Never uses Notion SQL (the workspace allowance is shared and runs out) |
 | SessionStart check | At session start, checks that a Notion connector is connected. When it is, reminds the agent to check DNA before advising on your work situation; otherwise tells the agent to tell you how to connect Notion and to send you to people@dna.inc, not advise from memory |
+| After-hours note (`UserPromptSubmit` hook) | On every prompt it checks the local time against your profile. In working hours it prints nothing. Late, early or at weekends it shows one short DNA note per after-hours stretch, with the hours rule and its Notion link; contractors get contractor wording. See [After-hours note and your profile](#after-hours-note-and-your-profile) |
+| Skill `dna-profile` | You run `/dna:dna-profile` once. It reads your own Team Overview row, asks you to confirm country, contract type and usual hours, and saves them on your machine only |
 
 There is no DNA backend, no sign-in code and no credentials in this repo. Two sign-ins gate everything: your DNA.inc Claude account delivers the plugin, and your own Notion account decides which pages you can read. The plugin cannot read anything you cannot already open in Notion.
 
@@ -111,6 +113,34 @@ Pilot engineers who installed from the marketplace should uninstall their copy o
 /plugin uninstall dna@dna
 ```
 
+## After-hours note and your profile
+
+The hook `plugins/dna/scripts/time-hook.sh` runs on every prompt. It is bash only, makes no network call and finishes in a few milliseconds. In your working hours it prints nothing. Outside them (before your start, after your end, or on a non-working day) it shows one short message from DNA and gives the agent a 250-character hint, once per after-hours stretch: an evening, or a whole weekend. Typing more prompts in the same stretch shows nothing.
+
+The message depends on your profile:
+
+| Profile | What you see |
+| --- | --- |
+| Employee | Your usual hours, that your contract sets your weekly hours and you agree your schedule with your team and manager, and the Working Hours page link. The page has no overtime rule and Notion holds two numbers for the working week, so the note names no number |
+| Freelancer, contractor, ZZP'er | Contractor wording (you manage your own schedule, keep logging the hours you work) and the Contractor page link; never the employee hours rule |
+| No profile yet | A neutral note that tells you to run `/dna:dna-profile` |
+
+**Fill your profile once.** In a session, type `/dna:dna-profile`. The skill finds your own row in the Notion Team Overview (it searches for your Notion name, opens only the row with that title and checks the row's Email is yours; search and fetch only, no queries; it never lists other people), proposes your country and contract type (Role "Contractor" means contractor), asks for your usual hours, shows you the result, and saves it only after you say yes. The file is `~/.dna/profile.conf`, owner-only, on your machine. Nothing is written to Notion and nothing is sent to DNA. The email is not saved.
+
+```
+country=The Netherlands
+contract=employee
+hours_start=09:00
+hours_end=18:00
+days=1,2,3,4,5
+```
+
+- Turn the note off: add the line `time_hook=off` to `~/.dna/profile.conf`.
+- Start over: delete `~/.dna/profile.conf`, then run `/dna:dna-profile` again.
+- Another location: set `DNA_HOME` (default `~/.dna`).
+
+**Editing the wording.** All message text sits in one file, `plugins/dna/messages/time-hook.conf`: a section per contract type, optional per-country sections such as `[employee:Spain]`, and the default hours. Keep each `context` at 250 characters or fewer (the hook cuts it off there) and run `bash tests/time-hook.test.sh` after a change.
+
 ## Releasing a new version
 
 Releases are driven by the `version` in `plugins/dna/.claude-plugin/plugin.json`. That is the only place the version lives; `marketplace.json` carries none. Bump it on every change that engineers should receive, because commits without a bump are not delivered.
@@ -129,10 +159,14 @@ It installs `dna` from the marketplace into a throwaway Claude config directory,
 .claude-plugin/marketplace.json            marketplace "dna", one plugin, source ./plugins/dna
 plugins/dna/.claude-plugin/plugin.json     plugin "dna" and its version
 plugins/dna/skills/dna-company-knowledge/  the People HUB skill (SKILL.md holds the page routing table)
-plugins/dna/hooks/hooks.json               SessionStart check
+plugins/dna/hooks/hooks.json               SessionStart check and UserPromptSubmit time hook
 plugins/dna/scripts/check-notion.sh        the check, called through ${CLAUDE_PLUGIN_ROOT}
 plugins/dna/evals/                         trigger suite: tuning.jsonl, heldout.jsonl, generated cases/
 scripts/trigger-suite.sh                   reruns the trigger suite (see Testing); helper trigger_suite.py
+plugins/dna/scripts/time-hook.sh           the after-hours hook
+plugins/dna/messages/time-hook.conf        its message text, the one file DNA edits
+plugins/dna/skills/dna-profile/            /dna:dna-profile, fills ~/.dna/profile.conf
+tests/time-hook.test.sh                    hook tests with a faked clock (fixtures in tests/fixtures/time-hook/)
 scripts/clean-install-check.sh             clean-machine install check (not part of the plugin)
 ```
 
@@ -148,6 +182,7 @@ Rules for changes:
 Checks before a pull request:
 
 ```bash
+bash tests/time-hook.test.sh
 claude plugin validate .
 claude plugin validate . --strict
 ```
