@@ -1,11 +1,11 @@
 ---
 name: dna-company-knowledge
-description: "Use this skill for any question about how things work at DNA.inc, even when it sounds generic or never says 'DNA', before answering from general knowledge. It reads the Notion People HUB through the engineer's own Notion connector and cites page URLs. DNA tools: Hooray / HoorayHR (time off, sick leave, expense claims), Float and Timeneye (logging hours, internal time buckets, the Planning team), Remote.com (hired through Remote: where to request leave or file expenses), Perk (booking travel). Topics: vacation, holidays, sick, parental, special and care leave per country and contract type (employee, Remote.com hire, freelancer, contractor, ZZP'er); reimbursements, receipts and travel costs, visiting clients or colleagues; working hours, pension, benefits, accounts, onboarding, handbook, values, offsites; security situations: a phishing or suspicious email, message or login page, a lost laptop or phone, a hacked account, passwords and password managers, 2FA and MFA, reporting an incident."
+description: "Check DNA's own rules before answering or advising on the engineer's own work situation at DNA.inc. Everyone using this plugin works for DNA, so apply it even when the question never says policy, DNA or Notion: 'am I allowed', 'what should I do', 'my manager is upset with me', 'where do I log this'; vacaciones, baja, horas extra, nomina. Covers: contract and status (employee, Remote.com, freelancer, ZZP, notice, leaving); leave and sickness (vacation, sick, parental); hours, overtime, Float, Hooray, Timeneye; pay, benefits, expenses, travel, invoices; manager or colleague conflict; performance, feedback, promotion, roll-off; conduct, harassment, stress; client scope, SOW, laptop, accounts and rules; tenure limits, side work, second client; AI tools with client code or data; NDA, IP, naming clients; phishing, lost device, MFA, ESET; offsites, handbook. Reads the Notion People HUB with the engineer's own connector and cites URLs. Not for code, debugging or tool how-to, even on a client repo."
 ---
 
 # DNA company knowledge (People HUB)
 
-Answer questions about DNA.inc policy and culture from the Notion People HUB, through the engineer's own Notion connector (its search, fetch and query tools). This skill is read-only.
+Answer questions about DNA.inc policy and culture from the Notion People HUB, through the engineer's own Notion connector (its search and fetch tools). This skill is read-only.
 
 ## Rules
 
@@ -24,6 +24,36 @@ Answer questions about DNA.inc policy and culture from the Notion People HUB, th
    - **Contract type.** For any vacation, time-off or expense question, answer NL and Madrid as above, then add a short line for employees hired through Remote.com and one for freelancers and contractors. Use the table rows "Vacation and contract-type policies, outside NL and Spain (Remote.com)", "Contractor / ZZP'er" and "Freelancers / Contractors (invoicing)". Fetch the Remote.com page whenever the question is about where to request time off or where to file an expense, and state what that page says. Do not assume the NL and Madrid steps apply to those hires.
 3. Lead with the direct answer in the engineer's language, then conditions and exceptions, then `Sources`.
 4. Finish with what you could not confirm, if anything.
+
+## Guard: the engineer's own work situation
+
+Everyone using this plugin works for DNA.inc. When the engineer describes their own situation and asks what to do or whether something is allowed, check what DNA writes before you advise. Answer in their language.
+
+1. Match the situation to a row below and fetch that page by URL (`notion-fetch`). No row fits: `notion-search` the topic words, never the engineer's story, and read the best hit.
+2. Never use Notion SQL (`notion-query-data-sources`): the allowance is shared by the whole workspace and runs out. Fetch, search, or list a database through its view.
+3. Answer short: what DNA writes (one line per rule, page linked), then the next step. Stay inside the page: no legal or HR rulings, no predicting what a manager, client or People will decide.
+4. Page silent or no row: one line, "Not in Notion", and who to ask (last column). Never fill the gap with general knowledge, another country's rule or what companies usually do.
+5. Manager conflict, performance, harassment, stress: brief and calm, do not repeat the story back, and do not send the engineer to the person the problem is about: people@dna.inc or the External Trust person.
+6. Client rules come from the client. Where DNA's page is silent, say so and tell the engineer to ask their engagement or program manager.
+
+| Situation | Read (Routing table names, or the URL) | Not in Notion: say |
+| --- | --- | --- |
+| Contract and status | Employment contract (Remote.com), Contractor / ZZP'er, Remote.com policies | Notice, ending or leaving, NDA clauses, side work, visa and tax abroad: manager or people@dna.inc. Who directs a contractor's work: People, no ruling |
+| Leave and sickness | Vacation, sick, parental, special, care leave, per country | Valencia unreadable; Remote.com hires follow Remote.com; balances are in HoorayHR |
+| Hours, overtime, tracking | Working Hours, Time Tracking, [PayPal Onboarding](https://app.notion.com/p/2fcc981da5b180a3bedbc1a3becfb32e) | Overtime pay: ask People. Pages disagree on hours and tools: show both, ask People |
+| Pay, expenses, travel, invoices | Compensation, Expenses Claim, Travel, Freelancers / Contractors | Payroll errors: People |
+| Manager or colleague conflict | Workplace Behaviour, Growth Conversations, External Trust person | No page covers an unhappy manager: people@dna.inc or the trust person |
+| Performance, feedback, career | Growth Conversations, Peer Feedback, Promotions, Growth at DNA.inc | Improvement plans, dismissal, client feedback forms, roll-off reasons: manager or people@dna.inc |
+| Conduct, harassment, stress | External Trust person, Workplace Behaviour, Safety & Health, [Supporting Your Well-Being](https://app.notion.com/p/149c981da5b180a3beabc93a39f0ba39) | No internal contact, disciplinary steps or mental-health service named: people@dna.inc or the trust person |
+| Client scope, SOW, commitments | None (the two pages that sound relevant are empty drafts) | SOW and change requests are in the client contract: engagement or program manager |
+| Client laptop, accounts, rules | Security guidelines, Company Property, PayPal Onboarding, [Salesforce EMEA countries](https://app.notion.com/p/3b3c981da5b1809aaae7da0baed0c917) | Other clients: nothing; SiriusXM policy page is a draft: engagement manager |
+| Tenure, roll-off, side work, second client | [PayPal tenure limits](https://app.notion.com/p/42fc981da5b1805796fcf9b1b717187e), [SiriusXM exclusions](https://app.notion.com/p/430c981da5b1802f8063dab625539f0b), [SiriusXM offboarding](https://app.notion.com/p/342c981da5b180a39803cbb02874c4e5) | What to do at a limit, other clients, side work, a client's job offer: manager or people@dna.inc |
+| AI tools with client code or data | Security guidelines (AI section), [Engineering Ways of Working](https://app.notion.com/p/271c981da5b1803fa6aad125d18746c0), [AI usage @ PayPal](https://app.notion.com/p/2afc981da5b1808dbd65ec2977607c6c) | Per-client data rules elsewhere: engagement manager |
+| NDA, IP, naming clients | Security guidelines (three data classes) | No NDA, IP or client-contract text: manager or people@dna.inc |
+| Phishing, lost device, accounts, MFA | Security guidelines, [Support portal](https://app.notion.com/p/380c981da5b180628990e30e1491c957) | Incident policy is a Google Doc this plugin cannot read: say so, link the portal page |
+| Offsites, handbook, accounts | Offsites, Handbook, Accounts | none |
+
+No Notion connector: for these situations say so and give the same fallback. Do not advise from memory.
 
 ## Routing table
 
@@ -108,8 +138,8 @@ All URLs are Notion pages in the DNA workspace. Country guideline pages live in 
 
 - **Valencia vacation.** The policy sits in a separate Notion workspace. Try to fetch it. If the connector returns not found or no access, say so, give the link, tell the engineer to open it themselves or ask the People team, and do not substitute the Madrid or Netherlands rules.
 - **HUB "For Managers" section.** One block on the HUB home page may be unreadable to the connector. Same handling as Valencia.
-- **Offsites.** The Offsites page is an index plus a database of past offsites (data source `collection://5a1ba3d4-a73b-4e1b-a880-79d9bff7af62`); the database accepts queries, so list or filter it for dates, places and organizers. The newest offsite may not be in it yet. Recordings sit in Google Drive and cannot be read from Notion: link the Offsites page and say so.
-- **Databases.** The People Guidelines database (`collection://03941586-eea2-404a-82ae-e0399e2ca578`) accepts queries. The People HUB wiki database (`collection://157c981d-a5b1-81db-b99a-000b5fd2d839`) rejects SQL: list it through its view (`view://157c981d-a5b1-8191-ab58-000c4c9b6099`) or fetch pages directly.
+- **Offsites.** The Offsites page is an index plus a database of past offsites (data source `collection://5a1ba3d4-a73b-4e1b-a880-79d9bff7af62`); never query it with SQL: fetch the data source or list it through its database view for dates, places and organizers. The newest offsite may not be in it yet. Recordings sit in Google Drive and cannot be read from Notion: link the Offsites page and say so.
+- **Databases.** The People Guidelines database (`collection://03941586-eea2-404a-82ae-e0399e2ca578`) and the People HUB wiki database (`collection://157c981d-a5b1-81db-b99a-000b5fd2d839`) are never queried with SQL: fetch the pages, or list a database through its view (the wiki's view is `view://157c981d-a5b1-8191-ab58-000c4c9b6099`).
 - **Personal data is not in Notion.** Leave balances and requests, logged hours, payslips, pension and benefit accounts live in HoorayHR, Float and the payroll and benefit portals listed on the Accounts page. This plugin cannot read them. For "how many days do I have left" explain the rule from Notion, say the balance is not available here, and point to the Accounts page.
 - **Policy changes are announced in Slack** (#general). If the Slack connector is also connected and a rule may be newer than its Notion page, check there, and label that part of the answer as Slack with its link. Never merge the two silently.
 

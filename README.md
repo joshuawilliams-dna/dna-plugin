@@ -4,17 +4,18 @@ DNA.inc's internal Claude Code plugin and marketplace. The repo is private under
 
 ## What it does
 
-Ask your agent about DNA company policy and it reads the answer from the Notion People HUB, through **your own** Notion sign-in, and cites the Notion pages:
+Ask your agent about DNA company policy, or about your own work situation (a manager, a client, your contract, hours, leave, pay, security), and it checks what DNA writes in the Notion People HUB before it advises, through **your own** Notion sign-in, and cites the Notion pages. Where DNA has no page it says "Not in Notion" and who to ask instead of guessing:
 
 - "How many vacation days do I get?"
 - "What is the sick leave policy in Spain?"
 - "When was the last offsite, and where?"
 - "I got a weird email asking me to log in. What do I do?"
+- "My manager said she is upset with me, what should I do?"
 
 | Part | What it does |
 | --- | --- |
-| Skill `dna-company-knowledge` | Routes questions to the right People HUB page (leave per country and contract type, handbook, expenses, travel, time tracking, security, offsites), answers from what the page says, cites Notion URLs, and says so when your Notion connection cannot reach a page instead of guessing |
-| SessionStart check | At session start, checks that a Notion connector is connected. When it is, reminds the agent to use the skill for DNA questions; otherwise tells the agent to tell you how to connect Notion |
+| Skill `dna-company-knowledge` | Checks DNA's rules by default before advising on your own work situation, and routes questions to the right People HUB page (leave per country and contract type, handbook, expenses, travel, time tracking, security, offsites). Answers from what the page says, cites Notion URLs, and says so when Notion has no page or your connection cannot reach it, instead of guessing. Never uses Notion SQL (the workspace allowance is shared and runs out) |
+| SessionStart check | At session start, checks that a Notion connector is connected. When it is, reminds the agent to check DNA before advising on your work situation; otherwise tells the agent to tell you how to connect Notion and to send you to people@dna.inc, not advise from memory |
 
 There is no DNA backend, no sign-in code and no credentials in this repo. Two sign-ins gate everything: your DNA.inc Claude account delivers the plugin, and your own Notion account decides which pages you can read. The plugin cannot read anything you cannot already open in Notion.
 
@@ -130,6 +131,8 @@ plugins/dna/.claude-plugin/plugin.json     plugin "dna" and its version
 plugins/dna/skills/dna-company-knowledge/  the People HUB skill (SKILL.md holds the page routing table)
 plugins/dna/hooks/hooks.json               SessionStart check
 plugins/dna/scripts/check-notion.sh        the check, called through ${CLAUDE_PLUGIN_ROOT}
+plugins/dna/evals/                         trigger suite: tuning.jsonl, heldout.jsonl, generated cases/
+scripts/trigger-suite.sh                   reruns the trigger suite (see Testing); helper trigger_suite.py
 scripts/clean-install-check.sh             clean-machine install check (not part of the plugin)
 ```
 
@@ -154,6 +157,38 @@ Try the plugin without installing it:
 ```bash
 claude --plugin-dir plugins/dna
 ```
+
+## Testing
+
+The skill has to fire on everyday phrasing ("my manager is upset with me") without firing on coding questions, so the repo carries a trigger suite. Every prompt is one `claude plugin eval` case in `plugins/dna/evals/cases/`, graded on one thing: did the agent call the Skill tool for `dna:dna-company-knowledge` in its first turn.
+
+| Half | Prompts | Use |
+| --- | --- | --- |
+| `tuning` | 48: 30 should fire, 18 should not | Run it after every change to the description, the SessionStart nudge or the guard section |
+| `heldout` | 48: 30 should fire, 18 should not | Score it once, when a change is finished. Never read it or tune on it. Once it is scored it is spent: after another trigger change, ask for a fresh half |
+
+Rerun the suite (needs the `claude` CLI and `python3`; each pass makes about 144 short model calls on your own account, a few dollars):
+
+```bash
+scripts/trigger-suite.sh tuning -j 4
+```
+
+It prints how many should-fire and should-not prompts fired per area, lists the misses, and exits 1 when the half is under the bar: 27 or more of 30 should-fire prompts fire and at most 1 of 18 should-not prompts fires. A prompt counts as fired when the skill fires in most of its 3 runs. Add `--ablation with-without` for the run with no plugin loaded, `--model` to test another model (default `claude-sonnet-5-5`) and `--state missing` to test the nudge an engineer without Notion gets. Results, with an HTML report, go to `plugins/dna/evals/results/`, which git ignores. In an eval run there is no Notion connector, so `check-notion.sh` reads `EVAL_DNA_NOTION_STATUS` (set by the script, ignored otherwise) to report the state under test.
+
+### Add a missed real prompt
+
+When a real prompt should have fired the skill and did not (or fired when it should not have), add it to the tuning half, so the next change is tuned against it:
+
+```bash
+scripts/trigger-suite.sh add fire conduct-relationships "my manager said she is upset with me, what should i do?"
+scripts/trigger-suite.sh add no off-topic "why is my useEffect running twice in react 18 strict mode"
+```
+
+The arguments are `fire` or `no`, the area (`contracts-employment`, `client-work`, `conduct-relationships`, `wellbeing-performance`, `data-security`, `time-money`, or `off-topic` for plain coding questions), the prompt, and optionally the Notion URL that should answer it (default `gap`, meaning no page). Before you commit:
+
+- Take out colleague names, client contacts and anything private. Keep the client name (PayPal, Apple, SXM) and the way the engineer wrote it, typos included.
+- The command appends one line to `plugins/dna/evals/tuning.jsonl` and regenerates the case folders. The two `.jsonl` files are the source; the folders under `evals/cases/` are generated, so do not edit them by hand.
+- Run `scripts/trigger-suite.sh tuning`, fix the trigger until the half is green again, and bump `version` in `plugin.json`.
 
 ## Uninstall
 
