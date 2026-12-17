@@ -1,0 +1,34 @@
+{
+ "results": [
+  {
+   "url": "https://app.notion.com/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "Title": "Offsite dates confirmed",
+   "Body": "The offsite is on 12 and 13 February. Book travel through Perk by 5 January. Details: https://example.com/offsite",
+   "Created by": [
+    "user://11111111-2222-3333-4444-555555555555"
+   ],
+   "Severity": "action",
+   "Needs ack": "__YES__",
+   "Expires": "2026-12-30",
+   "Status": "Published",
+   "Created time": "2026-12-16T10:00:00.000Z"
+  },
+  {
+   "url": "https://app.notion.com/p/66666666666666666666666666666666",
+   "Title": "Offsite dates changed",
+   "Body": "The offsite moves to 19 and 20 February.",
+   "Created by": {
+    "id": "11111111-2222-3333-4444-555555555555",
+    "name": "Boda"
+   },
+   "Severity": "action",
+   "Needs ack": "__YES__",
+   "Expires": "2026-12-30",
+   "Status": "Published",
+   "Created time": "2026-12-17T08:00:00.000Z",
+   "Replaces": [
+    "https://app.notion.com/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  }
+ ]
+}
