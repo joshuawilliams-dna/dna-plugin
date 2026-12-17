@@ -8,7 +8,8 @@
 # ends in a silent exit 0.
 #
 # Reads (local files only):
-#   $DNA_HOME/profile.conf     country, contract, hours; written by /dna:dna-profile
+#   $DNA_HOME/profile.conf     country, contract (employee, remote, contractor), hours;
+#                              written by /dna:dna-profile
 #   messages/time-hook.conf    the message text; DNA edits this file
 # Writes:
 #   $DNA_HOME/time-hook.state  which after-hours stretch was already announced
@@ -46,11 +47,12 @@ if [ -r "$PROFILE" ]; then
   done <"$PROFILE"
 fi
 [ "$off" = off ] && exit 0
-case $contract in employee | contractor) ;; *) contract=unknown ;; esac
+case $contract in employee | remote | contractor) ;; *) contract=unknown ;; esac
 country=${country//[^A-Za-z .\'-]/}
 
 # --- messages ----------------------------------------------------------------------
-d_start='' d_end='' d_days='' s_system='' s_context='' g_system='' g_context=''
+d_start='' d_end='' d_days='' s_system='' s_context='' s_append='' g_system='' g_context='' g_append=''
+f_s_system='' f_s_context='' f_g_system='' f_g_context=''
 section=''
 while IFS= read -r line || [ -n "$line" ]; do
   line=${line%$'\r'}
@@ -65,14 +67,21 @@ while IFS= read -r line || [ -n "$line" ]; do
   if [ "$section" = defaults ]; then
     case $key in start) d_start=$val ;; end) d_end=$val ;; days) d_days=$val ;; esac
   elif [ -n "$country" ] && [ "$section" = "$contract:$country" ]; then
-    case $key in system) s_system=$val ;; context) s_context=$val ;; esac
+    case $key in system) s_system=$val ;; context) s_context=$val ;; system_append) s_append=$val ;; esac
   elif [ "$section" = "$contract" ]; then
-    case $key in system) g_system=$val ;; context) g_context=$val ;; esac
+    case $key in system) g_system=$val ;; context) g_context=$val ;; system_append) g_append=$val ;; esac
+  elif [ "$contract" = remote ] && [ -n "$country" ] && [ "$section" = "employee:$country" ]; then
+    case $key in system) f_s_system=$val ;; context) f_s_context=$val ;; esac
+  elif [ "$contract" = remote ] && [ "$section" = employee ]; then
+    case $key in system) f_g_system=$val ;; context) f_g_context=$val ;; esac
   fi
 done <"$MESSAGES"
-system=${s_system:-$g_system}
-context=${s_context:-$g_context}
+# A Remote.com hire gets the employee text for any key its own sections lack.
+system=${s_system:-${g_system:-${f_s_system:-$f_g_system}}}
+context=${s_context:-${g_context:-${f_s_context:-$f_g_context}}}
 [ -n "$system" ] || exit 0
+append=${s_append:-$g_append}
+[ -z "$append" ] || system="$system $append"
 
 # --- hours: profile, then message-file defaults, then built-in ---------------------
 time_re='^([01][0-9]|2[0-3]):([0-5][0-9])$'
