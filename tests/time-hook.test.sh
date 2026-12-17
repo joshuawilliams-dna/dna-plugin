@@ -76,14 +76,19 @@ expect() { # expect <label> <command...>
 
 WH=157c981da5b181ed9c83c73183b37967
 CT=1a4c981da5b18082b166d16c175a6501
+REMOTE_PAGE=149c981da5b180e4babedfffbd2cd2ea
 
 # Fri 2026-12-18 ... Mon 2026-12-21. 2026-12-16 is a Wednesday.
 # ---------------------------------------------------------------- shipped message file
 section_ok() {
   grep -q "^\[employee\]" "$SHIPPED" && grep -q "^\[contractor\]" "$SHIPPED" \
-    && grep -q "^\[unknown\]" "$SHIPPED" && grep -q "^\[defaults\]" "$SHIPPED"
+    && grep -q "^\[remote\]" "$SHIPPED" && grep -q "^\[unknown\]" "$SHIPPED" && grep -q "^\[defaults\]" "$SHIPPED"
 }
-expect "shipped messages: sections defaults, employee, contractor, unknown" section_ok
+expect "shipped messages: sections defaults, employee, remote, contractor, unknown" section_ok
+remote_short() { # employee text plus the remote line stays under 420 characters
+  awk '/^\[/ { sec = $0 } sec == "[employee]" && /^system=/ { e = length($0) - 7 } sec == "[remote]" && /^system_append=/ { a = length($0) - 14 } END { exit !(e + 1 + a <= 420) }' "$SHIPPED"
+}
+expect "shipped remote message (employee text plus one line) is 420 characters or less" remote_short
 no_number() { ! grep -v '^#' "$SHIPPED" | grep -qE '37[.,]5|\b40\b|\b36\b|hours a week|hours per week'; }
 expect "shipped messages state no weekly-hours number (Notion has two)" no_number
 ctx_fits() { awk '/^context=/ { v = substr($0, 9); gsub(/\{start\}|\{end\}/, "00:00", v); if (length(v) > 250) bad = 1 } END { exit bad }' "$SHIPPED"; }
@@ -109,12 +114,21 @@ profile_suite() { # profile_suite <name> <fixture|none> <start> <end> <before-st
       expect "$name: employee message links the Working Hours page" has "$s" "$WH"
       expect "$name: employee message names the usual hours $start-$end" has "$s" "$start-$end"
       expect "$name: employee message says nothing about contractors" bash -c '! printf "%s" "$1" | grep -qi contractor' _ "$s"
+      expect "$name: employee message has no Remote.com line" bash -c '! printf "%s%s" "$1" "$2" | grep -q "$3"' _ "$s" "$c" "$REMOTE_PAGE"
+      ;;
+    remote)
+      expect "$name: remote message keeps the employee wording and Working Hours link" has "$s" "$WH"
+      expect "$name: remote message names the usual hours $start-$end" has "$s" "$start-$end"
+      expect "$name: remote message adds the Remote.com page link" has "$s" "$REMOTE_PAGE"
+      expect "$name: remote context points to the Remote.com page" has "$c" "$REMOTE_PAGE"
+      expect "$name: remote message says nothing about contractors" bash -c '! printf "%s" "$1" | grep -qi contractor' _ "$s"
       ;;
     contractor)
       expect "$name: contractor message links the Contractor page" has "$s" "$CT"
       expect "$name: contractor message never links Working Hours" bash -c '! printf "%s%s" "$1" "$2" | grep -q "$3"' _ "$s" "$c" "$WH"
       expect "$name: contractor wording has no overtime rule" bash -c '! printf "%s%s" "$1" "$2" | grep -qi overtime' _ "$s" "$c"
       expect "$name: contractor message says they manage their own schedule" has "$s" "manage your own schedule"
+      expect "$name: contractor message has no Remote.com line" bash -c '! printf "%s%s" "$1" "$2" | grep -q "$3"' _ "$s" "$c" "$REMOTE_PAGE"
       ;;
     unknown)
       expect "$name: no-profile message points to /dna:dna-profile" has "$s" "/dna:dna-profile"
@@ -154,6 +168,7 @@ profile_suite() { # profile_suite <name> <fixture|none> <start> <end> <before-st
 
 profile_suite "NL employee" profile-nl-employee.conf 09:00 18:00 08:59 17:59 employee
 profile_suite "Madrid employee" profile-madrid-employee.conf 09:00 18:00 08:59 17:59 employee
+profile_suite "Remote.com employee" profile-remote.conf 09:00 18:00 08:59 17:59 remote
 profile_suite "contractor" profile-contractor.conf 10:00 19:00 09:59 18:59 contractor
 profile_suite "no profile" none 09:00 18:00 08:59 17:59 unknown
 
@@ -165,6 +180,16 @@ new_home profile-nl-employee.conf; message "country file: NL" 2026-12-16T22:00; 
 expect "NL employee gets the generic employee text" has "$n" "GENERIC employee text 09:00-18:00"
 new_home profile-contractor.conf; message "country file: contractor" 2026-12-16T22:00; k=$(field system)
 expect "contractor gets the contractor text, not an employee override" has "$k" "GENERIC contractor text"
+MSGFILE=
+
+# ---------------------------------------------------------------- remote falls back to employee text
+MSGFILE=$FIX/messages-remote.conf
+new_home profile-remote.conf; message "remote file: Remote.com hire" 2026-12-16T22:00; r=$(field system)
+expect "remote without own text uses the employee text plus its appended line" test "$r" = "GENERIC employee text 09:00-18:00 PLUS-REMOTE-LINE"
+expect "remote without own context falls back to the employee context" test "$(field context)" = "GENERIC employee context"
+MSGFILE=$FIX/messages-country.conf
+new_home none; printf 'contract=remote\ncountry=Spain\n' >"$H/profile.conf"; message "country file: Remote.com hire in Spain" 2026-12-16T22:00
+expect "remote falls back to the employee country override" has "$(field system)" "TEST-SPAIN employee text"
 MSGFILE=
 
 # ---------------------------------------------------------------- quoting and length

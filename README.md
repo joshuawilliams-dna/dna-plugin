@@ -123,10 +123,11 @@ The message depends on your profile:
 | Profile | What you see |
 | --- | --- |
 | Employee | Your usual hours, that your contract sets your weekly hours and you agree your schedule with your team and manager, and the Working Hours page link. The page has no overtime rule and Notion holds two numbers for the working week, so the note names no number |
+| Employee hired through Remote.com (`contract=remote`) | The employee note, plus one line saying your contract and leave rules sit on Remote.com, with the Remote.com page link |
 | Freelancer, contractor, ZZP'er | Contractor wording (you manage your own schedule, keep logging the hours you work) and the Contractor page link; never the employee hours rule |
 | No profile yet | A neutral note that tells you to run `/dna:dna-profile` |
 
-**Fill your profile once.** In a session, type `/dna:dna-profile`. The skill finds your own row in the Notion Team Overview (it searches for your Notion name, opens only the row with that title and checks the row's Email is yours; search and fetch only, no queries; it never lists other people), proposes your country and contract type (Role "Contractor" means contractor), asks for your usual hours, shows you the result, and saves it only after you say yes. The file is `~/.dna/profile.conf`, owner-only, on your machine. Nothing is written to Notion and nothing is sent to DNA. The email is not saved.
+**Fill your profile once.** In a session, type `/dna:dna-profile`. The skill looks up your own row in the Notion Team Overview with one query in rows mode filtered on your Notion email (no SQL, so it uses none of the shared SQL allowance, and it returns only your row, never other people). With a row it proposes your country and contract type (Role "Contractor" means contractor). Without one it says you are not in Team Overview yet (People keeps it) and asks you: employee, employee hired through Remote.com, or contractor; your country; your usual hours. Either way it shows you the result and saves it only after you say yes. The file is `~/.dna/profile.conf`, owner-only, on your machine. Nothing is written to Notion and nothing is sent to DNA. The email is not saved.
 
 ```
 country=The Netherlands
