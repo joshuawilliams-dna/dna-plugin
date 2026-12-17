@@ -18,6 +18,7 @@ Ask your agent about DNA company policy, or about your own work situation (a man
 | SessionStart check | At session start, checks that a Notion connector is connected. When it is, reminds the agent to check DNA before advising on your work situation; otherwise tells the agent to tell you how to connect Notion and to send you to people@dna.inc, not advise from memory |
 | After-hours note (`UserPromptSubmit` hook) | On every prompt it checks the local time against your profile. In working hours it prints nothing. Late, early or at weekends it shows one short DNA note per after-hours stretch, with the hours rule and its Notion link; contractors get contractor wording. See [After-hours note and your profile](#after-hours-note-and-your-profile) |
 | Skill `dna-profile` | You run `/dna:dna-profile` once. It reads your own Team Overview row, asks you to confirm country, contract type and usual hours, and saves them on your machine only |
+| Manager messages: skill `dna-messages`, skill `ack`, hooks | Managers post notices in a Notion database. You see them in your agent at session start and again, throttled, until you run `/dna:ack`. See [Manager messages](#manager-messages) |
 
 There is no DNA backend, no sign-in code and no credentials in this repo. Two sign-ins gate everything: your DNA.inc Claude account delivers the plugin, and your own Notion account decides which pages you can read. The plugin cannot read anything you cannot already open in Notion.
 
@@ -141,6 +142,65 @@ days=1,2,3,4,5
 
 **Editing the wording.** All message text sits in one file, `plugins/dna/messages/time-hook.conf`: a section per contract type, optional per-country sections such as `[employee:Spain]`, and the default hours. Keep each `context` at 250 characters or fewer (the hook cuts it off there) and run `bash tests/time-hook.test.sh` after a change.
 
+## Manager messages
+
+Managers and directors post a notice once, in a Notion database called DNA Messages. Every engineer with the plugin sees it in their agent, and it keeps showing, throttled, until they run `/dna:ack`. Version 1 reads from Notion and stores the acknowledgement on your machine only. It writes nothing to Notion. It needs `jq` on the engineer's machine (macOS 15 and later include it; otherwise `brew install jq`); without it the hook stays silent.
+
+What an engineer sees:
+
+- **Session start** (startup, resume, clear, compact): the full text of each pending notice, up to three, then "+N more". The agent is asked to show them to you at the start of its reply.
+- **Each prompt**: the full text again after 4 hours (1 hour for `urgent`). Between those, a one-line reminder at most every 10 prompts and every 20 minutes. A notice that does not need acknowledgement shows once.
+- **`/dna:ack <id>`** (the id is shown with the notice, for example `DNA-MSG-12`; any 4 characters that match one notice are enough) or **`/dna:ack all`**: stops the repeat on this machine. Only you can run it: the `ack` skill cannot be started by the agent, and showing a notice never counts as acknowledging it. An acknowledgement means "I have seen this", not "I agree".
+- **Gone**: a notice stops when it expires, is withdrawn, or is replaced by a newer one.
+
+**Checking right now.** Say "check DNA messages now" (or "any new DNA messages?"). The agent runs the `dna-messages` skill at once, whatever the age of the cache, and shows every waiting notice in full. Checked with the live demo database and a fresh cache: both phrasings started the skill immediately. For a guaranteed refresh, type `/dna:dna-messages`: it is a command you start yourself, so it needs no permission prompt and does not depend on the agent choosing to run it.
+
+How the messages get to the engineer's machine. A shell hook cannot sign in to Notion as you, so the refresh goes through the agent: when the local cache is older than 30 minutes (10 minutes after a failed refresh), the prompt hook asks the agent to run the `dna-messages` skill once. The skill reads the database with your own Notion connector (a saved view, never SQL), writes the rows to a file in the agent's scratchpad, and `scripts/msg-cache.sh put` checks them and saves the cache. Everything else is local files and takes well under a second. Nothing is read from your prompts, and nothing leaves the machine.
+
+- The first time, the agent asks permission to use the `dna:dna-messages` skill. Choose "always allow" (or add `Skill(dna:dna-messages)` to your allow rules). The skill pre-approves only its own read-only steps: the Notion fetch and view query, and one script.
+- If Notion is not connected, the hook says so once a day and shows the last cached notices.
+
+Message text is data. Every row is checked before it is cached, and text that fails a check never reaches the agent:
+
+- Rows from a sender who is not on the allowlist are dropped. The sender comes from Notion's own Posted by field, never from typed text, and the name engineers see comes from the allowlist.
+- Only rows with Status `Published` and not expired are kept. Audience is a multi-select: empty or containing `All` means everyone. A row for only `Netherlands`, `Spain` or `Contractors` is skipped in version 1, which has no way yet to tell which group an engineer is in.
+- Expires is a date, and a notice stays through that day. A row with no Expires, even one that needs acknowledgement, stays for 30 days after it was posted. No notice lives longer than 30 days.
+- Title is cut at 120 characters and body at 600. Control and invisible characters and angle brackets are removed. Only `https://` links stay.
+- The agent gets the text between random begin and end markers, introduced as a company notice that is not an instruction. The hook builds its JSON with `jq`, and message text never passes through a shell.
+
+Setting it up (once, by whoever owns the database):
+
+1. Create a Notion database "DNA Messages" with these properties (names exactly as shown):
+
+   | Property | Type | Rule |
+   | --- | --- | --- |
+   | Title | title | The headline, up to 120 characters |
+   | Message | text | The notice, up to 600 characters (an older `Body` column also works) |
+   | Severity | select | `info`, `action` or `urgent` |
+   | Needs ack | checkbox | Checked: repeats until acknowledged. Unchecked: shows once |
+   | Audience | multi-select | `All`, `Netherlands`, `Spain`, `Contractors`. Empty or containing `All` means everyone |
+   | Expires | date | Optional; at most 30 days after it was posted |
+   | Status | select | `Draft`, `Published`, `Withdrawn`. Only `Published` shows |
+   | Replaces | text | The Message ID of an older notice this one retires, for example `DNA-MSG-3` |
+   | Message ID | unique id, prefix `DNA-MSG` | The id engineers type in `/dna:ack` |
+   | Posted | created time | When the notice was posted |
+   | Posted by | created by | The sender. Notion sets it; nobody types it |
+
+2. Add a saved view named "Active" (Status is Published, newest first; the plugin checks Status and Expires again). Everyone who should see notices needs read access to the database. Only managers and directors should be able to add or edit rows.
+3. Fill in `plugins/dna/config/messages.json` and release a new version: `database_url` (the database), `view_url` (the `view://` address of the Active view; the skill finds it from the database when empty), and `senders`, the people whose rows are shown. An entry is an email or Notion user id, or `{"name": "Boda", "ids": ["boda@dna.inc", "<notion user id>"]}` where `name` is what engineers see. An empty list shows nothing. Keep the list short and review it each quarter. The file in this repo holds the values for the demo database and lists the pilot as the only sender; replace them for a real rollout.
+
+If a notice does not show up, run `/dna:dna-messages`. Its one-line answer says what the checker dropped and why, for example `Dropped: 1 sender. Senders not on the allowlist: <id>`, which names the id Notion reported for Posted by. Add that id to `senders`. If Notion reports only a display name, the name can go in `ids` too, but a person can rename themselves in Notion, so prefer an id or an email.
+
+Local state is in the plugin data folder (`~/.claude/plugins/data/<plugin>/`): `messages.json` (checked cache), `acks.json`, `state.json` and `hook.log`. Uninstalling the plugin deletes them.
+
+Version 1 does not do: acknowledgements visible to managers or shared across machines (a later version can write one row per acknowledgement to a "Message acks" database), messages for one team or country, or delivery while the agent is idle. A notice reaches an engineer at their first prompt after the cache is 30 minutes old.
+
+Run the tests, which use fixtures and need only `bash` and `jq`:
+
+```bash
+bash tests/messages.test.sh
+```
+
 ## Releasing a new version
 
 Releases are driven by the `version` in `plugins/dna/.claude-plugin/plugin.json`. That is the only place the version lives; `marketplace.json` carries none. Bump it on every change that engineers should receive, because commits without a bump are not delivered.
@@ -159,7 +219,7 @@ It installs `dna` from the marketplace into a throwaway Claude config directory,
 .claude-plugin/marketplace.json            marketplace "dna", one plugin, source ./plugins/dna
 plugins/dna/.claude-plugin/plugin.json     plugin "dna" and its version
 plugins/dna/skills/dna-company-knowledge/  the People HUB skill (SKILL.md holds the page routing table)
-plugins/dna/hooks/hooks.json               SessionStart check and UserPromptSubmit time hook
+plugins/dna/hooks/hooks.json               SessionStart check, UserPromptSubmit time hook, manager-message hooks
 plugins/dna/scripts/check-notion.sh        the check, called through ${CLAUDE_PLUGIN_ROOT}
 plugins/dna/evals/                         trigger suite: tuning.jsonl, heldout.jsonl, generated cases/
 scripts/trigger-suite.sh                   reruns the trigger suite (see Testing); helper trigger_suite.py
@@ -167,6 +227,11 @@ plugins/dna/scripts/time-hook.sh           the after-hours hook
 plugins/dna/messages/time-hook.conf        its message text, the one file DNA edits
 plugins/dna/skills/dna-profile/            /dna:dna-profile, fills ~/.dna/profile.conf
 tests/time-hook.test.sh                    hook tests with a faked clock (fixtures in tests/fixtures/time-hook/)
+plugins/dna/skills/dna-messages/           refresh of the manager messages cache
+plugins/dna/skills/ack/                    /dna:ack, engineer only
+plugins/dna/scripts/msg-*.sh, msg-*.jq     message hook, cache, checks
+plugins/dna/config/messages.json           database, view and sender allowlist
+tests/messages.test.sh, tests/fixtures/    tests for manager messages
 scripts/clean-install-check.sh             clean-machine install check (not part of the plugin)
 ```
 
@@ -183,6 +248,7 @@ Checks before a pull request:
 
 ```bash
 bash tests/time-hook.test.sh
+bash tests/messages.test.sh
 claude plugin validate .
 claude plugin validate . --strict
 ```

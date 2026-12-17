@@ -1,0 +1,22 @@
+{
+ "database_url": "https://app.notion.com/p/00000000000000000000000000000000",
+ "view_url": "",
+ "senders": [
+  {
+   "name": "Boda",
+   "ids": [
+    "boda@dna.inc",
+    "11111111-2222-3333-4444-555555555555"
+   ]
+  },
+  "people@dna.inc"
+ ],
+ "refresh_minutes": 30,
+ "retry_minutes": 10,
+ "repeat_hours": 4,
+ "urgent_repeat_hours": 1,
+ "reminder_every_prompts": 10,
+ "reminder_every_minutes": 20,
+ "max_shown": 3,
+ "max_expiry_days": 30
+}

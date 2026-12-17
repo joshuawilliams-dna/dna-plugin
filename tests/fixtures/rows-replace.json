@@ -1,0 +1,37 @@
+{
+ "results": [
+  {
+   "url": "https://app.notion.com/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "Title": "Offsite dates confirmed",
+   "Message": "The offsite is on 12 and 13 February. Book travel through Perk by 5 January. Details: https://example.com/offsite",
+   "Posted by": [
+    "user://11111111-2222-3333-4444-555555555555"
+   ],
+   "Severity": "action",
+   "Needs ack": "__YES__",
+   "Status": "Published",
+   "Posted": "2026-12-16T10:00:00.000Z",
+   "Expires": "2026-12-30",
+   "Audience": [
+    "All"
+   ],
+   "Message ID": "DNA-MSG-1"
+  },
+  {
+   "url": "https://app.notion.com/p/77777777777777777777777777777777",
+   "Title": "Offsite dates changed",
+   "Message": "The offsite moves to 19 and 20 February.",
+   "Posted by": {
+    "id": "11111111-2222-3333-4444-555555555555",
+    "name": "Boda"
+   },
+   "Severity": "action",
+   "Needs ack": "__YES__",
+   "Status": "Published",
+   "Posted": "2026-12-17T08:00:00.000Z",
+   "Expires": "2026-12-30",
+   "Message ID": "DNA-MSG-8",
+   "Replaces": "DNA-MSG-1"
+  }
+ ]
+}

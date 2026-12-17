@@ -1,0 +1,20 @@
+{
+  "database_url": "https://app.notion.com/p/439c981da5b181b78dd5ee02eb3f5095",
+  "view_url": "view://439c981d-a5b1-813e-aa1b-000c0f4f5f98",
+  "senders": [
+    {
+      "name": "Joshua Williams (DNA)",
+      "ids": [
+        "2fcd872b-594c-81ff-8d21-00022b4ed04c"
+      ]
+    }
+  ],
+  "refresh_minutes": 30,
+  "retry_minutes": 10,
+  "repeat_hours": 4,
+  "urgent_repeat_hours": 1,
+  "reminder_every_prompts": 10,
+  "reminder_every_minutes": 20,
+  "max_shown": 3,
+  "max_expiry_days": 30
+}
