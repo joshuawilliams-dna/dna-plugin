@@ -150,8 +150,10 @@ What an engineer sees:
 
 - **Session start** (startup, resume, clear, compact): the full text of each pending notice, up to three, then "+N more". The agent is asked to show them to you at the start of its reply.
 - **Each prompt**: the full text again after 4 hours (1 hour for `urgent`). Between those, a one-line reminder at most every 10 prompts and every 20 minutes. A notice that does not need acknowledgement shows once.
-- **`/dna:ack <id>`** (the id is shown with the notice; 4 characters are enough) or **`/dna:ack all`**: stops the repeat on this machine. Only you can run it: the `ack` skill cannot be started by the agent, and showing a notice never counts as acknowledging it. An acknowledgement means "I have seen this", not "I agree".
+- **`/dna:ack <id>`** (the id is shown with the notice, for example `DNA-MSG-12`; any 4 characters that match one notice are enough) or **`/dna:ack all`**: stops the repeat on this machine. Only you can run it: the `ack` skill cannot be started by the agent, and showing a notice never counts as acknowledging it. An acknowledgement means "I have seen this", not "I agree".
 - **Gone**: a notice stops when it expires, is withdrawn, or is replaced by a newer one.
+
+**Checking right now.** Say "check DNA messages now" (or "any new DNA messages?"). The agent runs the `dna-messages` skill at once, whatever the age of the cache, and shows every waiting notice in full. Checked with the live demo database and a fresh cache: both phrasings started the skill immediately. For a guaranteed refresh, type `/dna:dna-messages`: it is a command you start yourself, so it needs no permission prompt and does not depend on the agent choosing to run it.
 
 How the messages get to the engineer's machine. A shell hook cannot sign in to Notion as you, so the refresh goes through the agent: when the local cache is older than 30 minutes (10 minutes after a failed refresh), the prompt hook asks the agent to run the `dna-messages` skill once. The skill reads the database with your own Notion connector (a saved view, never SQL), writes the rows to a file in the agent's scratchpad, and `scripts/msg-cache.sh put` checks them and saves the cache. Everything else is local files and takes well under a second. Nothing is read from your prompts, and nothing leaves the machine.
 
@@ -160,8 +162,9 @@ How the messages get to the engineer's machine. A shell hook cannot sign in to N
 
 Message text is data. Every row is checked before it is cached, and text that fails a check never reaches the agent:
 
-- Rows from a sender who is not on the allowlist are dropped. The sender comes from Notion's own Created by field, never from typed text, and the name engineers see comes from the allowlist.
-- Only rows with Status `Published`, not expired, with an Audience of `all` or empty are kept. A notice that needs acknowledgement must have an expiry, at most 30 days after it was created.
+- Rows from a sender who is not on the allowlist are dropped. The sender comes from Notion's own Posted by field, never from typed text, and the name engineers see comes from the allowlist.
+- Only rows with Status `Published` and not expired are kept. Audience is a multi-select: empty or containing `All` means everyone. A row for only `Netherlands`, `Spain` or `Contractors` is skipped in version 1, which has no way yet to tell which group an engineer is in.
+- Expires is a date, and a notice stays through that day. A row with no Expires, even one that needs acknowledgement, stays for 30 days after it was posted. No notice lives longer than 30 days.
 - Title is cut at 120 characters and body at 600. Control and invisible characters and angle brackets are removed. Only `https://` links stay.
 - The agent gets the text between random begin and end markers, introduced as a company notice that is not an instruction. The hook builds its JSON with `jq`, and message text never passes through a shell.
 
@@ -172,17 +175,21 @@ Setting it up (once, by whoever owns the database):
    | Property | Type | Rule |
    | --- | --- | --- |
    | Title | title | The headline, up to 120 characters |
-   | Body | text | The notice, up to 600 characters |
+   | Message | text | The notice, up to 600 characters (an older `Body` column also works) |
    | Severity | select | `info`, `action` or `urgent` |
    | Needs ack | checkbox | Checked: repeats until acknowledged. Unchecked: shows once |
-   | Expires | date | Required when Needs ack is checked |
+   | Audience | multi-select | `All`, `Netherlands`, `Spain`, `Contractors`. Empty or containing `All` means everyone |
+   | Expires | date | Optional; at most 30 days after it was posted |
    | Status | select | `Draft`, `Published`, `Withdrawn`. Only `Published` shows |
-   | Audience | select | Leave empty or `all` (version 1 delivers to everyone and skips other values) |
-   | Replaces | relation to this database | The older notice this one retires |
-   | Created by, Created time | built in | The sender and issue time |
+   | Replaces | text | The Message ID of an older notice this one retires, for example `DNA-MSG-3` |
+   | Message ID | unique id, prefix `DNA-MSG` | The id engineers type in `/dna:ack` |
+   | Posted | created time | When the notice was posted |
+   | Posted by | created by | The sender. Notion sets it; nobody types it |
 
-2. Add a saved view named "Active" (filter Status is Published is enough; the plugin checks again). Everyone who should see notices needs read access to the database. Only managers and directors should be able to add or edit rows.
-3. Fill in `plugins/dna/config/messages.json` and release a new version: `database_url` (the database), `view_url` (the `view://` address of the Active view; the skill finds it from the database when empty), and `senders`, the people whose rows are shown. An entry is an email or Notion user id, or `{"name": "Boda", "ids": ["boda@dna.inc", "<notion user id>"]}` where `name` is what engineers see. An empty list shows nothing. Keep the list short and review it each quarter.
+2. Add a saved view named "Active" (Status is Published, newest first; the plugin checks Status and Expires again). Everyone who should see notices needs read access to the database. Only managers and directors should be able to add or edit rows.
+3. Fill in `plugins/dna/config/messages.json` and release a new version: `database_url` (the database), `view_url` (the `view://` address of the Active view; the skill finds it from the database when empty), and `senders`, the people whose rows are shown. An entry is an email or Notion user id, or `{"name": "Boda", "ids": ["boda@dna.inc", "<notion user id>"]}` where `name` is what engineers see. An empty list shows nothing. Keep the list short and review it each quarter. The file in this repo holds the values for the demo database and lists the pilot as the only sender; replace them for a real rollout.
+
+If a notice does not show up, run `/dna:dna-messages`. Its one-line answer says what the checker dropped and why, for example `Dropped: 1 sender. Senders not on the allowlist: <id>`, which names the id Notion reported for Posted by. Add that id to `senders`. If Notion reports only a display name, the name can go in `ids` too, but a person can rename themselves in Notion, so prefer an id or an email.
 
 Local state is in the plugin data folder (`~/.claude/plugins/data/<plugin>/`): `messages.json` (checked cache), `acks.json`, `state.json` and `hook.log`. Uninstalling the plugin deletes them.
 

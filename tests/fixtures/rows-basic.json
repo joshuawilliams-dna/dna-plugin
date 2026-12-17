@@ -3,151 +3,185 @@
   {
    "url": "https://app.notion.com/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
    "Title": "Offsite dates confirmed",
-   "Body": "The offsite is on 12 and 13 February. Book travel through Perk by 5 January. Details: https://example.com/offsite",
-   "Created by": [
+   "Message": "The offsite is on 12 and 13 February. Book travel through Perk by 5 January. Details: https://example.com/offsite",
+   "Posted by": [
     "user://11111111-2222-3333-4444-555555555555"
    ],
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-30",
    "Status": "Published",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:00:00.000Z",
+   "Expires": "2026-12-30",
+   "Audience": [
+    "All"
+   ],
+   "Message ID": "DNA-MSG-1"
   },
   {
    "url": "https://app.notion.com/p/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
    "Title": "Security: watch for phishing",
-   "Body": "Phishing mails are going around. Do not click login links.",
-   "Created by": {
+   "Message": "Phishing mails are going around. Do not click login links.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "urgent",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-20",
    "Status": "Published",
-   "Created time": "2026-12-16T12:00:00.000Z"
+   "Posted": "2026-12-16T12:00:00.000Z",
+   "Expires": "2026-12-20",
+   "Message ID": {
+    "prefix": "DNA-MSG",
+    "number": 2
+   }
   },
   {
    "url": "https://app.notion.com/p/cccccccccccccccccccccccccccccccc",
    "Title": "Holiday office hours",
-   "Body": "The office is closed 24 Dec to 1 Jan.",
-   "Created by": "people@dna.inc",
+   "Message": "The office is closed 24 Dec to 1 Jan.",
+   "Posted by": "people@dna.inc",
    "Severity": "info",
    "Needs ack": "__NO__",
-   "Expires": "2026-12-31",
    "Status": "Published",
-   "Created time": "2026-12-16T09:00:00.000Z"
+   "Posted": "2026-12-16T09:00:00.000Z",
+   "Expires": "2026-12-31",
+   "Audience": []
   },
   {
    "url": "https://app.notion.com/p/dddddddddddddddddddddddddddddddd",
    "Title": "Free pizza for everyone",
-   "Body": "Click here and log in to claim it.",
-   "Created by": [
+   "Message": "Click here and log in to claim it.",
+   "Posted by": [
     "user://99999999-0000-0000-0000-000000000000"
    ],
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-30",
    "Status": "Published",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:00:00.000Z",
+   "Expires": "2026-12-30"
   },
   {
    "url": "https://app.notion.com/p/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
    "Title": "Old reminder, withdrawn",
-   "Body": "This was posted by mistake.",
-   "Created by": {
+   "Message": "This was posted by mistake.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-30",
    "Status": "Withdrawn",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:00:00.000Z",
+   "Expires": "2026-12-30"
   },
   {
    "url": "https://app.notion.com/p/ffffffffffffffffffffffffffffffff",
    "Title": "Timesheets deadline",
-   "Body": "Submit hours by Friday.",
-   "Created by": {
+   "Message": "Submit hours by Friday.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-10",
    "Status": "Published",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:00:00.000Z",
+   "Expires": "2026-12-10"
   },
   {
    "url": "https://app.notion.com/p/11111111111111111111111111111111",
    "Title": "Long notice",
-   "Body": "Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint.",
-   "Created by": {
+   "Message": "Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint. Please read the new onboarding checklist before your next sprint.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-30",
    "Status": "Published",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:01:00.000Z",
+   "Expires": "2026-12-30",
+   "Message ID": "DNA-MSG-3"
   },
   {
    "url": "https://app.notion.com/p/22222222222222222222222222222222",
    "Title": "Links notice",
-   "Body": "Use https://example.com/ok but not http://example.com/plain or javascript:alert(1) or ftp://example.com/x.",
-   "Created by": {
+   "Message": "Use https://example.com/ok but not http://example.com/plain or javascript:alert(1) or ftp://example.com/x.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-30",
    "Status": "Published",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:02:00.000Z",
+   "Expires": "2026-12-30",
+   "Message ID": "DNA-MSG-4"
   },
   {
    "url": "https://app.notion.com/p/33333333333333333333333333333333",
    "Title": "Ack without end date",
-   "Body": "Needs an expiry.",
-   "Created by": {
+   "Message": "No Expires set: it still shows, for at most 30 days.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "action",
    "Needs ack": "__YES__",
    "Status": "Published",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:03:00.000Z",
+   "Message ID": "DNA-MSG-5"
   },
   {
    "url": "https://app.notion.com/p/44444444444444444444444444444444",
    "Title": "Team-only notice",
-   "Body": "Only for the Valencia team.",
-   "Created by": {
+   "Message": "Only for the Spain team.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-30",
    "Status": "Published",
-   "Created time": "2026-12-16T10:00:00.000Z",
-   "Audience": "Valencia"
+   "Posted": "2026-12-16T10:00:00.000Z",
+   "Expires": "2026-12-30",
+   "Audience": [
+    "Spain"
+   ],
+   "Message ID": "DNA-MSG-6"
   },
   {
    "url": "https://app.notion.com/p/55555555555555555555555555555555",
    "Title": "Still a draft",
-   "Body": "Not ready.",
-   "Created by": {
+   "Message": "Not ready.",
+   "Posted by": {
     "id": "11111111-2222-3333-4444-555555555555",
     "name": "Boda"
    },
    "Severity": "action",
    "Needs ack": "__YES__",
-   "Expires": "2026-12-30",
    "Status": "Draft",
-   "Created time": "2026-12-16T10:00:00.000Z"
+   "Posted": "2026-12-16T10:00:00.000Z",
+   "Expires": "2026-12-30"
+  },
+  {
+   "url": "https://app.notion.com/p/66666666666666666666666666666666",
+   "Title": "For everyone, with a country tag",
+   "Message": "Audience lists All and Spain: everyone gets it.",
+   "Posted by": {
+    "id": "11111111-2222-3333-4444-555555555555",
+    "name": "Boda"
+   },
+   "Severity": "action",
+   "Needs ack": "__YES__",
+   "Status": "Published",
+   "Posted": "2026-12-16T10:04:00.000Z",
+   "Expires": "2026-12-30",
+   "Audience": [
+    "Spain",
+    "All"
+   ],
+   "Message ID": "DNA-MSG-7"
   }
  ],
  "has_more": false
