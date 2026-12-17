@@ -143,23 +143,27 @@ days=1,2,3,4,5
 
 **Editing the wording.** All message text sits in one file, `plugins/dna/messages/time-hook.conf`: a section per contract type, optional per-country sections such as `[employee:Spain]`, and the default hours. Keep each `context` at 250 characters or fewer (the hook cuts it off there) and run `bash tests/time-hook.test.sh` after a change.
 
+**How often.** `repeat=stretch` in the `[defaults]` section of `time-hook.conf` shows the note once per after-hours stretch (the default when the line is absent). `repeat=prompt` shows it on every prompt while it is after hours, with no state kept. The shipped file says `repeat=prompt` for the 2026-12-17 demo; set it back to `stretch` afterwards.
+
 ## Manager messages
 
-Managers and directors post a notice once, in a Notion database called DNA Messages. Every engineer with the plugin sees it in their agent, and it keeps showing, throttled, until they run `/dna:ack`. Version 1 reads from Notion and stores the acknowledgement on your machine only. It writes nothing to Notion. It needs `jq` on the engineer's machine (macOS 15 and later include it; otherwise `brew install jq`); without it the hook stays silent.
+Managers and directors post a notice once, in a Notion database called DNA Messages. Every engineer with the plugin sees it in their agent, and it keeps showing, throttled, until they run `/dna:ack`. It reads from Notion. The only thing it writes is one acknowledgement row per notice, when the engineer runs `/dna:ack` (see below). It needs `jq` on the engineer's machine (macOS 15 and later include it; otherwise `brew install jq`); without it the hook stays silent.
 
 What an engineer sees:
 
-- **Session start** (startup, resume, clear, compact): the full text of each pending notice, up to three, then "+N more". The agent is asked to show them to you at the start of its reply.
-- **Each prompt**: the full text again after 4 hours (1 hour for `urgent`). Between those, a one-line reminder at most every 10 prompts and every 20 minutes. A notice that does not need acknowledgement shows once.
-- **`/dna:ack <id>`** (the id is shown with the notice, for example `DNA-MSG-12`; any 4 characters that match one notice are enough) or **`/dna:ack all`**: stops the repeat on this machine. Only you can run it: the `ack` skill cannot be started by the agent, and showing a notice never counts as acknowledging it. An acknowledgement means "I have seen this", not "I agree".
+- **Every prompt** (the turn start): the hook asks the agent to refresh the notices when the cache is older than `refresh_minutes` (the shipped demo config says 0, so on every prompt), then shows every notice that still needs acknowledgement, in full, up to `max_shown` (5). With more waiting than that they rotate from turn to turn, so none is starved. A notice that does not need acknowledgement shows once. A notice that arrives with this turn's refresh shows in the same turn, at the start of the agent's reply.
+- **Session start** (startup, resume, clear, compact): the full text of each pending notice, up to `max_shown`, then "+N more". The agent is asked to show them to you at the start of its reply.
+- **Quieter settings**: raise `repeat_minutes` (the shipped demo config says 0 = every prompt; 240 is a sensible day-to-day value, `urgent_repeat_minutes` 60) and the prompts in between get a one-line reminder at most every 10 prompts and every 20 minutes instead of the full text.
+- **`/dna:ack <id>`** (the id is shown with the notice, for example `DNA-MSG-12`; the bare number `12` works too, and so do 4 or more characters that match one notice) or **`/dna:ack all`**: stops the repeat on this machine, then writes one row per notice to the "DNA Message Acks" database in Notion with your own Notion sign-in, so managers can see who acknowledged (Notion fills in who and when). Only you can run it: the `ack` skill cannot be started by the agent, and showing a notice never counts as acknowledging it. An acknowledgement means "I have seen this", not "I agree". The local ack happens first: if the Notion write fails, is declined or Notion is not connected, the local ack stays, the agent says so, and `/dna:ack <id>` again retries the Notion row. The Notion write is automatic: the pilot asked for every acknowledgement to be pushed, so no confirmation or permission prompt appears. The `ack` skill's `allowed-tools` pre-approves exactly one Notion tool, `notion-create-pages`, plus its own checker script, and nothing broader (a test pins this), and only while that skill runs. The skill can only be started by the engineer typing `/dna:ack`, and it limits the create call to the rows the script prints. While it runs the agent could in principle create other Notion pages without asking, and the notices in its context are text from the database, so keep the sender list short.
 - **Gone**: a notice stops when it expires, is withdrawn, or is replaced by a newer one.
 
 **Checking right now.** Say "check DNA messages now" (or "any new DNA messages?"). The agent runs the `dna-messages` skill at once, whatever the age of the cache, and shows every waiting notice in full. Checked with the live demo database and a fresh cache: both phrasings started the skill immediately. For a guaranteed refresh, type `/dna:dna-messages`: it is a command you start yourself, so it needs no permission prompt and does not depend on the agent choosing to run it.
 
-How the messages get to the engineer's machine. A shell hook cannot sign in to Notion as you, so the refresh goes through the agent: when the local cache is older than 30 minutes (10 minutes after a failed refresh), the prompt hook asks the agent to run the `dna-messages` skill once. The skill reads the database with your own Notion connector (a saved view, never SQL), writes the rows to a file in the agent's scratchpad, and `scripts/msg-cache.sh put` checks them and saves the cache. Everything else is local files and takes well under a second. Nothing is read from your prompts, and nothing leaves the machine.
+How the messages get to the engineer's machine. A shell hook cannot sign in to Notion as you, so the refresh goes through the agent: when the local cache is older than `refresh_minutes` (30 by default; 0 in the shipped demo config, which means every prompt; after a failed refresh it retries after `retry_minutes`, never later than the refresh interval), the prompt hook asks the agent to run the `dna-messages` skill once. The skill reads the database with your own Notion connector (a saved view, never SQL), writes the rows to a file in the agent's scratchpad, and `scripts/msg-cache.sh put` checks them and saves the cache. Everything else is local files and takes well under a second. Nothing is read from your prompts, and nothing leaves the machine.
 
 - The first time, the agent asks permission to use the `dna:dna-messages` skill. Choose "always allow" (or add `Skill(dna:dna-messages)` to your allow rules). The skill pre-approves only its own read-only steps: the Notion fetch and view query, and one script.
 - If Notion is not connected, the hook says so once a day and shows the last cached notices.
+- **Cost of refreshing every turn.** A refresh is a skill run, not one call: the Skill call, the view query, one file write and one script run, sometimes a tool load. In the one measurement I made (a `claude -p` run with a large plugin set loaded) a refresh took 7 turns, 18 s and $0.14, against 2 turns, 3 s and $0.09 for a plain "hello". At `refresh_minutes: 0` that is paid on every prompt. It suits a demo; for daily use set `refresh_minutes` to 30 or more in `config/messages.json`.
 
 Message text is data. Every row is checked before it is cached, and text that fails a check never reaches the agent:
 
@@ -188,13 +192,24 @@ Setting it up (once, by whoever owns the database):
    | Posted by | created by | The sender. Notion sets it; nobody types it |
 
 2. Add a saved view named "Active" (Status is Published, newest first; the plugin checks Status and Expires again). Everyone who should see notices needs read access to the database. Only managers and directors should be able to add or edit rows.
-3. Fill in `plugins/dna/config/messages.json` and release a new version: `database_url` (the database), `view_url` (the `view://` address of the Active view; the skill finds it from the database when empty), and `senders`, the people whose rows are shown. An entry is an email or Notion user id, or `{"name": "Boda", "ids": ["boda@dna.inc", "<notion user id>"]}` where `name` is what engineers see. An empty list shows nothing. Keep the list short and review it each quarter. The file in this repo holds the values for the demo database and lists the pilot as the only sender; replace them for a real rollout.
+3. Fill in `plugins/dna/config/messages.json` and release a new version: `database_url` (the database), `view_url` (the `view://` address of the Active view; the skill finds it from the database when empty), and `senders`, the people whose rows are shown. An entry is an email or Notion user id, or `{"name": "Boda", "ids": ["boda@dna.inc", "<notion user id>"]}` where `name` is what engineers see. An empty list shows nothing. Keep the list short and review it each quarter. `message_id_prefix` (`DNA-MSG`) is put before the bare number Notion returns for the Message ID. The timing keys are `refresh_minutes`, `retry_minutes`, `repeat_minutes`, `urgent_repeat_minutes`, `reminder_every_prompts`, `reminder_every_minutes`, `max_shown` and `max_expiry_days`. The file in this repo holds the values for the demo database and lists the pilot as the only sender; replace them for a real rollout.
+
+4. Create a Notion database "DNA Message Acks" for the acknowledgements, with these properties, and set `acks_data_source` (its `collection://` address) and `acks_database_url` in the config. Leave `acks_data_source` empty to keep acknowledgements local only.
+
+   | Property | Type | Rule |
+   | --- | --- | --- |
+   | Ack | title | `<Message ID> ack`, for example `DNA-MSG-1 ack` |
+   | Message | relation to DNA Messages | The notice acknowledged. The messages database shows these back as `Acks` |
+   | Message ID | text | The same Message ID |
+   | Acknowledged by, Acknowledged at | created by, created time | Notion fills these in with the engineer's own account and the time |
+
+   Every engineer needs permission to add rows there. Notion permissions work per database, so an engineer could also edit or add a row for someone else: managers should read `Acknowledged by`, which Notion sets and nobody types.
 
 If a notice does not show up, run `/dna:dna-messages`. Its one-line answer says what the checker dropped and why, for example `Dropped: 1 sender. Senders not on the allowlist: <id>`, which names the id Notion reported for Posted by. Add that id to `senders`. If Notion reports only a display name, the name can go in `ids` too, but a person can rename themselves in Notion, so prefer an id or an email.
 
 Local state is in the plugin data folder (`~/.claude/plugins/data/<plugin>/`): `messages.json` (checked cache), `acks.json`, `state.json` and `hook.log`. Uninstalling the plugin deletes them.
 
-Version 1 does not do: acknowledgements visible to managers or shared across machines (a later version can write one row per acknowledgement to a "Message acks" database), messages for one team or country, or delivery while the agent is idle. A notice reaches an engineer at their first prompt after the cache is 30 minutes old.
+Version 1 does not do: stop the repeat on a second machine after an acknowledgement (the Notion row is write-only here, and the local ack is per machine), messages for one team or country, or delivery while the agent is idle. A notice reaches an engineer at their first prompt after the cache is older than `refresh_minutes`.
 
 Run the tests, which use fixtures and need only `bash` and `jq`:
 

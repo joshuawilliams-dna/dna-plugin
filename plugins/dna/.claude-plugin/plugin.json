@@ -1,6 +1,6 @@
 {
   "name": "dna",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "DNA.inc guard and company knowledge in your agent: checks DNA's own rules in the Notion People HUB before advising on your work situation (manager, client, contract, hours, leave, pay, security), through your own Notion sign-in, with links.",
   "author": { "name": "DNA.inc" }
 }

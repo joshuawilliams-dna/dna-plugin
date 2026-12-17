@@ -3,7 +3,7 @@
 # Input (stdin of jq): the rows exactly as the Notion connector returned them, either
 # an array of rows or an object with a "results" array.
 # Variables: $now (epoch seconds), $senders (allowlist from config/messages.json),
-# $max_days (longest a message may stay up).
+# $max_days (longest a message may stay up), $id_prefix (put before a bare Message ID number).
 # Output: {messages: [...], dropped: {reason: count}, dropped_senders: [...]}
 #
 # Message text is data. Nothing here evaluates it, and it never reaches a shell: the
@@ -102,7 +102,8 @@ def sender_ids:
         | (if $hex != null then $hex
            else ($r | pick(["id"]) | if . == null then null else (s | ascii_downcase | select(test("^[a-z0-9_-]{1,64}$"))) end) end) as $id
         | ($r | pick(["Message ID", "Message Id", "message_id", "messageId"]) | if . == null then "" else (s | trim) end) as $handle0
-        | (if ($handle0 | test("^[A-Za-z0-9_-]{1,40}$")) then $handle0 else null end) as $handle
+        | (if ($handle0 | test("^[0-9]+$")) and ($id_prefix != "") then ($id_prefix + "-" + $handle0) else $handle0 end) as $handle1
+        | (if ($handle1 | test("^[A-Za-z0-9_-]{1,40}$")) then $handle1 else null end) as $handle
         | ($r | pick(["replaces", "Replaces"])
            | if . == null then []
              else ((unwrap | s | ascii_downcase) as $z

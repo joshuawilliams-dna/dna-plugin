@@ -100,6 +100,8 @@ assert_eq "urgent message sorts first" "$(jq -r '.messages[0].severity' "$D/mess
 D=$(new_dir)
 out=$(DNA_MESSAGES_CONFIG=$REPO/plugins/dna/config/messages.json put "$D" "$FIX/rows-basic.json")
 assert_contains "shipped allowlist does not admit the fixture posters" "$out" "0 kept"
+assert_eq "shipped config refreshes and repeats on every turn (demo setting)" "$(jq -r '[.refresh_minutes, .repeat_minutes, .urgent_repeat_minutes] | all(. == 0)' "$REPO/plugins/dna/config/messages.json")" "true"
+assert_eq "shipped config names the acks data source" "$(jq -r '.acks_data_source | test("^collection://[0-9a-f-]{36}$")' "$REPO/plugins/dna/config/messages.json")" "true"
 assert_eq "shipped config lists at least one sender" "$(jq -r '.senders | length > 0' "$REPO/plugins/dna/config/messages.json")" "true"
 assert_eq "shipped config points at a database and a view" "$(jq -r '(.database_url | length > 0) and (.view_url | startswith("view://"))' "$REPO/plugins/dna/config/messages.json")" "true"
 
@@ -241,16 +243,19 @@ check "ack is stored in acks.json" bash -c "jq -e 'length >= 4' '$D/acks.json'"
 D=$(new_dir)
 put "$D" "$FIX/rows-basic.json" >/dev/null
 before=$(cat "$D/acks.json" 2>/dev/null || echo none)
-for arg in "x; touch $WORK/pwned-ack" '$(touch '"$WORK"'/pwned-ack)' '../../etc' 'a' ''; do
+for arg in "x; touch $WORK/pwned-ack" '$(touch '"$WORK"'/pwned-ack)' '../../etc' ''; do
   DNA_MESSAGES_NOW=$T0 bash "$SCRIPTS/msg-cache.sh" --data "$D" ack "$arg" >/dev/null 2>&1
   rc=$?
   [ "$rc" -ne 0 ] || bad "ack refuses the odd id [$arg]" "exit code was 0"
 done
-ok "ack was run with five odd ids"
+ok "ack was run with four odd ids"
 check "odd ids ran nothing" test ! -e "$WORK/pwned-ack"
 assert_eq "odd ids wrote nothing" "$(cat "$D/acks.json" 2>/dev/null || echo none)" "$before"
 out=$(DNA_MESSAGES_NOW=$T0 bash "$SCRIPTS/msg-cache.sh" --data "$D" ack deadbeef)
 assert_contains "unknown id is reported" "$out" "No waiting DNA notice matches"
+out=$(DNA_MESSAGES_NOW=$T0 bash "$SCRIPTS/msg-cache.sh" --data "$D" ack a); rc=$?
+assert_contains "a one-character id is not a prefix match: nothing is acknowledged" "$out" "No waiting DNA notice matches"
+assert_eq "...and it is not an error" "$rc" "0"
 cat >"$WORK/twin.json" <<'EOF'
 {"results": [
  {"url": "https://app.notion.com/p/abcd0000000000000000000000000001", "Title": "One", "Created by": "people@dna.inc", "Needs ack": "__YES__", "Expires": "2026-12-30", "Status": "Published"},
@@ -386,6 +391,110 @@ for i in 1 2 3 4 5; do hook "$D" UserPromptSubmit $((T0 + i * MIN)) >/dev/null; 
 elapsed=$(( $(date +%s) - start ))
 [ "$elapsed" -le 5 ] && ok "five prompts take $elapsed s in total (limit 5)" || bad "hook is too slow: $elapsed s for five prompts"
 
+# --------------------------------------------------------------------------------------------
+echo "== every turn (the demo settings)"
+export EVERY=$FIX/config-every-turn.json
+D=$(new_dir)
+put "$D" "$(only "$OFFSITE")" >/dev/null
+out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" SessionStart "$T0")
+assert_contains "session start shows the notice" "$(user_text "$out")" "Book travel through Perk"
+shown=0
+for i in 1 2 3 4 5; do
+  out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit $((T0 + i * 10)))
+  case "$(user_text "$out")" in *"Book travel through Perk"*) shown=$((shown + 1)) ;; esac
+done
+assert_eq "a needs-ack notice shows in full on every one of five prompts" "$shown" "5"
+assert_contains "...with the way to acknowledge it" "$(user_text "$out")" "/dna:ack DNA-MSG-1"
+out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit $((T0 + 70)))
+assert_contains "every prompt asks the agent for a refresh" "$(agent_text "$out")" "invoke the skill dna:dna-messages"
+assert_contains "...and names the view to read" "$(agent_text "$out")" "The Notion view to read is view://11111111-2222-3333-4444-aaaaaaaaaaaa"
+assert_contains "...and asks to show a notice that arrives with the refresh" "$(agent_text "$out")" "show it at the start of your reply"
+out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit $((T0 + 71)))
+assert_contains "asked but not done: asked again on the very next prompt (retry is never longer than the interval)" "$(agent_text "$out")" "invoke the skill dna:dna-messages"
+DNA_MESSAGES_CONFIG=$EVERY DNA_MESSAGES_NOW=$((T0 + 72)) bash "$SCRIPTS/msg-cache.sh" --data "$D" ack DNA-MSG-1 >/dev/null
+out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit $((T0 + 80)))
+assert_lacks "after /dna:ack the notice is gone from the next prompt" "$(user_text "$out")" "Book travel"
+
+D=$(new_dir)
+put "$D" "$(only "$HOLIDAY")" >/dev/null
+out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit "$T0")
+assert_contains "an info notice shows once" "$(user_text "$out")" "Holiday office hours"
+out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit $((T0 + 10)))
+assert_lacks "...and not again on the next turn" "$(user_text "$out")" "Holiday office hours"
+
+D=$(new_dir)
+put "$D" "$FIX/rows-basic.json" >/dev/null
+out1=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit "$T0")
+out2=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit $((T0 + 10)))
+both="$(user_text "$out1")$(user_text "$out2")"
+assert_contains "five notices show on the first turn" "$(user_text "$out1")" "Long notice"
+assert_contains "more than the cap: the rest follow on the next turn, no notice starves" "$both" "For everyone, with a country tag"
+assert_contains "...the info notice too" "$both" "Holiday office hours"
+for i in 3 4 5 6; do
+  out=$(DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit $((T0 + i * 10)))
+  both="$both$(user_text "$out")"
+done
+for title in "Security: watch for phishing" "Offsite dates confirmed" "Long notice" "Links notice" "Ack without end date" "For everyone, with a country tag"; do
+  assert_contains "over six turns every needs-ack notice showed: $title" "$both" "$title"
+done
+
+echo "== notices that arrive with a refresh (list --new)"
+D=$(new_dir)
+put "$D" "$FIX/rows-basic.json" >/dev/null
+DNA_MESSAGES_CONFIG=$EVERY hook "$D" UserPromptSubmit "$T0" >/dev/null     # shows five
+out=$(DNA_MESSAGES_CONFIG=$EVERY DNA_MESSAGES_NOW=$T0 DNA_MESSAGES_NONCE=abcd1234 bash "$SCRIPTS/msg-cache.sh" --data "$D" list --new)
+assert_contains "--new prints a notice that was not shown yet" "$out" "For everyone, with a country tag"
+assert_lacks "--new leaves out what the hook already showed" "$out" "Long notice"
+out=$(DNA_MESSAGES_CONFIG=$EVERY DNA_MESSAGES_NOW=$T0 bash "$SCRIPTS/msg-cache.sh" --data "$D" list --new)
+assert_contains "--new marks what it printed as shown" "$out" "No new DNA notices."
+
+echo "== a row in the shape the demo database really returns"
+D=$(new_dir)
+out=$(put "$D" "$FIX/rows-demo-shape.json")
+assert_contains "the row is kept" "$out" "1 kept"
+assert_eq "a bare Message ID number gets the configured prefix" "$(jq -r '.messages[0].short' "$D/messages.json")" "DNA-MSG-1"
+assert_eq "Message is the body" "$(jq -r '.messages[0].body' "$D/messages.json")" "Plan the offsite travel by Friday."
+assert_eq "an expiry given only as a date key lasts through that day" "$(jq -r '.messages[0].expires' "$D/messages.json")" "$(jq -n '"2026-12-17T23:59:59Z" | fromdateiso8601')"
+assert_eq "the Acks column that Notion adds is ignored" "$(jq -r '.messages[0] | has("Acks")' "$D/messages.json")" "false"
+out=$(hook "$D" UserPromptSubmit "$T0")
+assert_contains "the notice tells the engineer which id to type" "$(user_text "$out")" "/dna:ack DNA-MSG-1"
+out=$(DNA_MESSAGES_NOW=$T0 bash "$SCRIPTS/msg-cache.sh" --data "$D" ack 1)
+assert_contains "/dna:ack with just the number acknowledges it" "$out" "Acknowledged 1 DNA notice"
+D=$(new_dir)
+put "$D" "$FIX/rows-demo-shape.json" >/dev/null
+out=$(DNA_MESSAGES_NOW=$T0 bash "$SCRIPTS/msg-cache.sh" --data "$D" ack DNA-MSG-1)
+assert_contains "...and so does the full id" "$out" "Acknowledged 1 DNA notice"
+
+echo "== /dna:ack writes the Notion row (prepared here, written by the skill)"
+D=$(new_dir)
+put "$D" "$FIX/rows-basic.json" >/dev/null
+ackc() { DNA_MESSAGES_CONFIG=${CFG:-$EVERY} DNA_MESSAGES_NOW=$T0 bash "$SCRIPTS/msg-cache.sh" --data "$D" "$@"; }
+out=$(ackc ack DNA-MSG-1)
+assert_contains "ack still acknowledges locally" "$out" "Acknowledged 1 DNA notice"
+assert_contains "ack names the acks data source for the create call" "$out" "parent data_source_id 11111111-2222-3333-4444-555555555555"
+assert_contains "ack prints one ROW with the handle, the message page and its id" "$out" "ROW DNA-MSG-1 https://app.notion.com/p/$OFFSITE $OFFSITE"
+assert_eq "...and only that row" "$(printf '%s\n' "$out" | grep -c '^ROW ')" "1"
+assert_lacks "no notice text in the ack output" "$out" "Book travel"
+out=$(ackc ack DNA-MSG-1)
+assert_contains "acking again before the Notion row is recorded offers the write again" "$out" "ROW DNA-MSG-1"
+assert_contains "...and says it is already acknowledged here" "$out" "Already acknowledged on this machine"
+out=$(ackc synced "$OFFSITE")
+assert_contains "synced records the write" "$out" "Recorded 1 acknowledgement"
+out=$(ackc ack DNA-MSG-1)
+assert_lacks "once recorded, no second row is offered" "$out" "ROW "
+assert_contains "...and the id no longer matches a waiting notice" "$out" "No waiting DNA notice matches"
+out=$(ackc ack all)
+assert_eq "ack all offers a row for every notice it acknowledged" "$(printf '%s\n' "$out" | grep -c '^ROW ')" "5"
+assert_eq "...not for the one already recorded" "$(printf '%s\n' "$out" | grep -c "^ROW DNA-MSG-1 ")" "0"
+out=$(ackc synced 'x; touch '"$WORK"'/pwned-synced' 2>&1); rc=$?
+assert_eq "synced refuses anything but page ids" "$rc" "1"
+check "...and ran nothing" test ! -e "$WORK/pwned-synced"
+D=$(new_dir)
+put "$D" "$FIX/rows-basic.json" >/dev/null
+out=$(CFG=$FIX/config.json ackc ack DNA-MSG-1)
+assert_lacks "no acks data source configured: local ack only, no Notion row" "$out" "ROW "
+assert_contains "...and the local ack still happens" "$out" "Acknowledged 1 DNA notice"
+
 echo "== manifest, hooks and skills"
 check "hooks.json is valid JSON" jq -e . "$REPO/plugins/dna/hooks/hooks.json"
 assert_eq "SessionStart runs the message hook" "$(jq -r '[.hooks.SessionStart[].hooks[].command | select(contains("msg-hook.sh"))] | length' "$REPO/plugins/dna/hooks/hooks.json")" "1"
@@ -394,8 +503,17 @@ assert_eq "plugin version is 0.5.0 or later" "$(jq -r '.version | split(".") | m
 check "the ack skill cannot be started by the model" grep -q '^disable-model-invocation: true' "$REPO/plugins/dna/skills/ack/SKILL.md"
 check "the refresh skill can be started by the model" bash -c "! grep -q '^disable-model-invocation' '$REPO/plugins/dna/skills/dna-messages/SKILL.md'"
 check "the refresh skill never calls SQL" bash -c "! grep -qiE 'mode.{0,6}sql|\"sql\"' '$REPO/plugins/dna/skills/dna-messages/SKILL.md' || grep -qi 'never.*sql' '$REPO/plugins/dna/skills/dna-messages/SKILL.md'"
-check "no write tool for Notion in the skills" bash -c "! grep -rqE 'notion-(create|update|delete)' '$REPO/plugins/dna/skills/dna-messages' '$REPO/plugins/dna/skills/ack' || ! grep -rE 'allowed-tools:.*notion-(create|update|delete)' '$REPO/plugins/dna/skills'"
-assert_eq "config holds only ids and timings" "$(jq -r 'keys | join(",")' "$REPO/plugins/dna/config/messages.json")" "database_url,max_expiry_days,max_shown,refresh_minutes,reminder_every_minutes,reminder_every_prompts,repeat_hours,retry_minutes,senders,urgent_repeat_hours,view_url"
+tools_of() { sed -n 's/^allowed-tools: //p' "$1"; }
+ACKTOOLS=$(tools_of "$REPO/plugins/dna/skills/ack/SKILL.md")
+REFTOOLS=$(tools_of "$REPO/plugins/dna/skills/dna-messages/SKILL.md")
+assert_eq "ack skill pre-approves exactly one Notion tool" "$(printf '%s' "$ACKTOOLS" | tr ' ' '\n' | grep -c '^mcp__')" "1"
+assert_contains "...and it is the page-create tool" "$ACKTOOLS" "mcp__claude_ai_Notion__notion-create-pages"
+assert_eq "ack skill pre-approves nothing else but its own script" "$(printf '%s' "$ACKTOOLS" | sed 's/mcp__claude_ai_Notion__notion-create-pages//' | tr -s ' ' | sed 's/^ //; s/ $//')" 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/msg-cache.sh" *)'
+assert_eq "refresh skill pre-approves Notion reads only (fetch, view query)" "$(printf '%s' "$REFTOOLS" | tr ' ' '\n' | grep '^mcp__' | sort | tr '\n' ' ')" "mcp__claude_ai_Notion__notion-fetch mcp__claude_ai_Notion__notion-query-data-sources "
+check "no skill pre-approves a Notion wildcard, update, delete, comment or move" bash -c "! grep -hE '^allowed-tools:' '$REPO'/plugins/dna/skills/*/SKILL.md | grep -qE 'notion-(update|delete|move|duplicate|create-comment)|mcp__claude_ai_Notion(__\\*|[ \"]|\$)|mcp__\\*'"
+check "only the ack skill may create Notion pages" bash -c "! grep -lE '^allowed-tools:.*notion-create-pages' '$REPO'/plugins/dna/skills/*/SKILL.md | grep -v '/skills/ack/'"
+assert_contains "ack skill tells the agent not to ask for confirmation" "$(cat "$REPO/plugins/dna/skills/ack/SKILL.md")" "do not ask for confirmation"
+assert_eq "config holds only ids and timings" "$(jq -r 'keys | join(",")' "$REPO/plugins/dna/config/messages.json")" "acks_data_source,acks_database_url,database_url,max_expiry_days,max_shown,message_id_prefix,refresh_minutes,reminder_every_minutes,reminder_every_prompts,repeat_minutes,retry_minutes,senders,urgent_repeat_minutes,view_url"
 
 echo
 printf '%s passed, %s failed\n' "$pass" "$fail"

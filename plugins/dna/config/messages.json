@@ -1,6 +1,9 @@
 {
   "database_url": "https://app.notion.com/p/439c981da5b181b78dd5ee02eb3f5095",
   "view_url": "view://439c981d-a5b1-813e-aa1b-000c0f4f5f98",
+  "message_id_prefix": "DNA-MSG",
+  "acks_database_url": "https://app.notion.com/p/439c981da5b1810197b5d5a7dc54bbd1",
+  "acks_data_source": "collection://439c981d-a5b1-816d-a501-000b09fd8fdd",
   "senders": [
     {
       "name": "Joshua Williams (DNA)",
@@ -9,12 +12,12 @@
       ]
     }
   ],
-  "refresh_minutes": 30,
+  "refresh_minutes": 0,
   "retry_minutes": 10,
-  "repeat_hours": 4,
-  "urgent_repeat_hours": 1,
+  "repeat_minutes": 0,
+  "urgent_repeat_minutes": 0,
   "reminder_every_prompts": 10,
   "reminder_every_minutes": 20,
-  "max_shown": 3,
+  "max_shown": 5,
   "max_expiry_days": 30
 }

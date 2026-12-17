@@ -1,0 +1,25 @@
+{
+ "database_url": "https://app.notion.com/p/00000000000000000000000000000000",
+ "view_url": "view://11111111-2222-3333-4444-aaaaaaaaaaaa",
+ "senders": [
+  {
+   "name": "Boda",
+   "ids": [
+    "boda@dna.inc",
+    "11111111-2222-3333-4444-555555555555"
+   ]
+  },
+  "people@dna.inc"
+ ],
+ "refresh_minutes": 0,
+ "retry_minutes": 10,
+ "reminder_every_prompts": 10,
+ "reminder_every_minutes": 20,
+ "max_shown": 5,
+ "max_expiry_days": 30,
+ "acks_database_url": "https://app.notion.com/p/11111111111111111111111111111111",
+ "acks_data_source": "collection://11111111-2222-3333-4444-555555555555",
+ "repeat_minutes": 0,
+ "urgent_repeat_minutes": 0,
+ "message_id_prefix": "DNA-MSG"
+}

@@ -18,5 +18,6 @@
  "reminder_every_prompts": 10,
  "reminder_every_minutes": 20,
  "max_shown": 3,
- "max_expiry_days": 30
+ "max_expiry_days": 30,
+ "message_id_prefix": "DNA-MSG"
 }

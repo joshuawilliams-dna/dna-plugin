@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DNA plugin: UserPromptSubmit hook. Shows one short DNA message when the engineer
-# works outside their usual hours, once per after-hours stretch. In working hours it
-# prints nothing.
+# works outside their usual hours, once per after-hours stretch (or on every prompt when
+# the message file says repeat=prompt). In working hours it prints nothing.
 #
 # Bash only, no network, no jq or python. One `date` call per run, everything else is
 # bash builtins, so it stays far under 50 ms. It never fails a prompt: every problem
@@ -51,7 +51,7 @@ case $contract in employee | remote | contractor) ;; *) contract=unknown ;; esac
 country=${country//[^A-Za-z .\'-]/}
 
 # --- messages ----------------------------------------------------------------------
-d_start='' d_end='' d_days='' s_system='' s_context='' s_append='' g_system='' g_context='' g_append=''
+d_start='' d_end='' d_days='' d_repeat='' s_system='' s_context='' s_append='' g_system='' g_context='' g_append=''
 f_s_system='' f_s_context='' f_g_system='' f_g_context=''
 section=''
 while IFS= read -r line || [ -n "$line" ]; do
@@ -65,7 +65,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   key=${line%%=*}
   val=${line#*=}
   if [ "$section" = defaults ]; then
-    case $key in start) d_start=$val ;; end) d_end=$val ;; days) d_days=$val ;; esac
+    case $key in start) d_start=$val ;; end) d_end=$val ;; days) d_days=$val ;; repeat) d_repeat=$val ;; esac
   elif [ -n "$country" ] && [ "$section" = "$contract:$country" ]; then
     case $key in system) s_system=$val ;; context) s_context=$val ;; system_append) s_append=$val ;; esac
   elif [ "$section" = "$contract" ]; then
@@ -147,12 +147,16 @@ if [ -r "$STATE" ]; then
     case $line in stretch=*) last=${line#stretch=} ;; esac
   done <"$STATE"
 fi
-[ "$last" = "$stretch" ] && exit 0
+# repeat=stretch (default): one message per after-hours stretch. repeat=prompt: the message
+# shows on every prompt while it is after hours, and no state is kept.
+if [ "$d_repeat" != prompt ]; then
+  [ "$last" = "$stretch" ] && exit 0
 
-# Record before printing. If the state cannot be written the message would repeat on
-# every prompt, so stay silent instead.
-[ -d "$DNA_HOME" ] || mkdir -p -m 700 "$DNA_HOME" 2>/dev/null || exit 0
-printf 'stretch=%s\nshown=%s\n' "$stretch" "$now" >"$STATE" 2>/dev/null || exit 0
+  # Record before printing. If the state cannot be written the message would repeat on
+  # every prompt, so stay silent instead.
+  [ -d "$DNA_HOME" ] || mkdir -p -m 700 "$DNA_HOME" 2>/dev/null || exit 0
+  printf 'stretch=%s\nshown=%s\n' "$stretch" "$now" >"$STATE" 2>/dev/null || exit 0
+fi
 
 # --- print -------------------------------------------------------------------------
 # fill: placeholders in, JSON string content out, result in $filled (no subshell).
